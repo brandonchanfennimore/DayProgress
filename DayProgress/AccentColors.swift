@@ -19,6 +19,6 @@ let accentColorOptions: [AccentColorOption] = [
     .init(id: "indigo", label: "Indigo", color: .indigo),
 ]
 
-func accentColor(for name: String) -> Color {
+func widgetAccent(for name: String) -> Color {
     accentColorOptions.first(where: { $0.id == name })?.color ?? .green
 }

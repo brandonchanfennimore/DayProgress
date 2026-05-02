@@ -2,8 +2,7 @@ import Foundation
 
 // MARK: - App Group Identifier
 // Change this to match your actual App Group ID from Xcode entitlements
-let appGroupID = "group.com.yourname.dayprogress"
-
+let appGroupID = "group.com.brandonchanfennimore.dayprogress"
 // MARK: - Display Mode
 enum DisplayMode: String, CaseIterable, Codable {
     case percentageOnly = "percentage"
