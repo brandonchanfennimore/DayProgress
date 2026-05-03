@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DF88D64B2FA6FF0100FB7DAF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = DF88D64A2FA6FF0100FB7DAF /* LaunchScreen.storyboard */; };
 		DFD32FEB2F9A9CFD00F5A2A5 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DFD32FEA2F9A9CFD00F5A2A5 /* WidgetKit.framework */; };
 		DFD32FED2F9A9CFD00F5A2A5 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DFD32FEC2F9A9CFD00F5A2A5 /* SwiftUI.framework */; };
 		DFD32FF82F9A9CFF00F5A2A5 /* DayProgressWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DFD32FE82F9A9CFD00F5A2A5 /* DayProgressWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -37,6 +38,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		DF88D64A2FA6FF0100FB7DAF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		DFD32FCF2F9A977D00F5A2A5 /* DayProgress.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DayProgress.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DFD32FE82F9A9CFD00F5A2A5 /* DayProgressWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DayProgressWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		DFD32FEA2F9A9CFD00F5A2A5 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
@@ -104,6 +106,7 @@
 		DFD32FC62F9A977D00F5A2A5 = {
 			isa = PBXGroup;
 			children = (
+				DF88D64A2FA6FF0100FB7DAF /* LaunchScreen.storyboard */,
 				DFD330072F9A9DBF00F5A2A5 /* DayProgressWidgetExtension.entitlements */,
 				DFD32FD12F9A977D00F5A2A5 /* DayProgress */,
 				DFD32FEE2F9A9CFD00F5A2A5 /* DayProgressWidget */,
@@ -222,6 +225,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DF88D64B2FA6FF0100FB7DAF /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -403,6 +407,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -449,6 +454,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
