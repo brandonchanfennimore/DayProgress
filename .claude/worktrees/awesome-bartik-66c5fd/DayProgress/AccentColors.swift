@@ -20,5 +20,11 @@ let accentColorOptions: [AccentColorOption] = [
 ]
 
 func widgetAccent(for name: String) -> Color {
-    accentColorOptions.first(where: { $0.id == name })?.color ?? .green
+    if name == "custom" {
+        if let c = SharedSettings.shared.customColorComponents {
+            return Color(red: c.red, green: c.green, blue: c.blue)
+        }
+        return .green
+    }
+    return accentColorOptions.first(where: { $0.id == name })?.color ?? .green
 }

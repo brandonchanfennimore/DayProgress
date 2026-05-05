@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - Timeline Provider
 struct DayProgressProvider: TimelineProvider {
-    
+
     func placeholder(in context: Context) -> DayProgressEntry {
         DayProgressEntry(
             date: Date(),
@@ -12,27 +12,21 @@ struct DayProgressProvider: TimelineProvider {
             accentColorName: "green"
         )
     }
-    
+
     func getSnapshot(in context: Context, completion: @escaping (DayProgressEntry) -> Void) {
-        let entry = makeEntry(for: Date())
-        completion(entry)
+        completion(makeEntry(for: Date()))
     }
-    
+
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayProgressEntry>) -> Void) {
         var entries: [DayProgressEntry] = []
         let now = Date()
-        
-        // Generate an entry every minute for the next 30 minutes
-        // WidgetKit will request a new timeline after the last entry
         for minuteOffset in 0..<30 {
             let entryDate = Calendar.current.date(byAdding: .minute, value: minuteOffset, to: now)!
             entries.append(makeEntry(for: entryDate))
         }
-        
-        let timeline = Timeline(entries: entries, policy: .atEnd)
-        completion(timeline)
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
-    
+
     private func makeEntry(for date: Date) -> DayProgressEntry {
         let progress = SharedSettings.currentProgress(at: date)
         let settings = SharedSettings.shared
@@ -53,31 +47,51 @@ struct DayProgressEntry: TimelineEntry {
     let accentColorName: String
 }
 
+// MARK: - Shared Progress Bar
+struct WidgetProgressBar: View {
+    let percentage: Double
+    let color: Color
+    let height: CGFloat
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(progressTrackColor(for: color))
+                Rectangle()
+                    .fill(color)
+                    .frame(width: geo.size.width * CGFloat(percentage))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        }
+        .frame(height: height)
+    }
+}
+
 // MARK: - Small Widget View
 struct SmallWidgetView: View {
     let entry: DayProgressEntry
     var color: Color { widgetAccent(for: entry.accentColorName) }
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Day")
                 .font(.system(.caption2, design: .monospaced))
                 .foregroundColor(.secondary)
-            
+
             Spacer()
-            
-            // Circular gauge — centered, fills available space
+
             HStack {
                 Spacer()
                 ZStack {
                     Circle()
-                        .stroke(Color.gray.opacity(0.3), lineWidth: 10)
-                    
+                        .stroke(progressTrackColor(for: color), lineWidth: 10)
                     Circle()
                         .trim(from: 0, to: CGFloat(entry.progress.percentage))
                         .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    
+
                     VStack(spacing: 1) {
                         if entry.displayMode == .timeRemaining {
                             Text(entry.progress.shortTimeText)
@@ -90,7 +104,6 @@ struct SmallWidgetView: View {
                                 .fontWeight(.bold)
                                 .minimumScaleFactor(0.6)
                         }
-                        
                         if entry.displayMode == .both {
                             Text(entry.progress.shortTimeText)
                                 .font(.system(.caption2, design: .monospaced))
@@ -101,7 +114,7 @@ struct SmallWidgetView: View {
                 }
                 Spacer()
             }
-            
+
             Spacer()
         }
         .containerBackground(for: .widget) {
@@ -114,7 +127,7 @@ struct SmallWidgetView: View {
 struct MediumWidgetView: View {
     let entry: DayProgressEntry
     var color: Color { widgetAccent(for: entry.accentColorName) }
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -125,29 +138,21 @@ struct MediumWidgetView: View {
                     .font(.system(.caption, design: .monospaced))
                     .foregroundColor(.secondary)
             }
-            
-            // Horizontal progress bar
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.gray.opacity(0.3))
-                    
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(color)
-                        .frame(width: geo.size.width * CGFloat(entry.progress.percentage))
-                }
-            }
-            .frame(height: 24)
-            
+
+            WidgetProgressBar(
+                percentage: entry.progress.percentage,
+                color: color,
+                height: 24,
+                cornerRadius: 8
+            )
+
             HStack {
                 if entry.displayMode == .percentageOnly || entry.displayMode == .both {
                     Text(entry.progress.percentageText)
                         .font(.system(.body, design: .monospaced))
                         .fontWeight(.semibold)
                 }
-                
                 Spacer()
-                
                 if entry.displayMode == .timeRemaining || entry.displayMode == .both {
                     Text(entry.progress.timeRemainingText)
                         .font(.system(.body, design: .monospaced))
@@ -155,7 +160,7 @@ struct MediumWidgetView: View {
                 }
             }
         }
-        .padding()
+        .padding(10)
         .containerBackground(for: .widget) {
             Color(.systemBackground)
         }
@@ -166,7 +171,7 @@ struct MediumWidgetView: View {
 struct LargeWidgetView: View {
     let entry: DayProgressEntry
     var color: Color { widgetAccent(for: entry.accentColorName) }
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -174,7 +179,6 @@ struct LargeWidgetView: View {
                     Text("Day Progress")
                         .font(.title2)
                         .fontWeight(.bold)
-                    
                     Text(entry.date.formatted(date: .complete, time: .omitted))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -184,26 +188,23 @@ struct LargeWidgetView: View {
                     .font(.system(.title3, design: .monospaced))
                     .foregroundColor(.secondary)
             }
-            
+
             Spacer()
-            
-            // Big circular gauge
+
             HStack {
                 Spacer()
                 ZStack {
                     Circle()
-                        .stroke(Color.gray.opacity(0.2), lineWidth: 14)
-                    
+                        .stroke(progressTrackColor(for: color), lineWidth: 14)
                     Circle()
                         .trim(from: 0, to: CGFloat(entry.progress.percentage))
                         .stroke(color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    
+
                     VStack(spacing: 4) {
                         Text(entry.progress.percentageText)
                             .font(.system(.title, design: .monospaced))
                             .fontWeight(.bold)
-                        
                         Text(entry.progress.timeRemainingText)
                             .font(.system(.caption, design: .monospaced))
                             .foregroundColor(.secondary)
@@ -212,21 +213,15 @@ struct LargeWidgetView: View {
                 .frame(width: 160, height: 160)
                 Spacer()
             }
-            
+
             Spacer()
-            
-            // Bottom progress bar
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.gray.opacity(0.2))
-                    
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(color)
-                        .frame(width: geo.size.width * CGFloat(entry.progress.percentage))
-                }
-            }
-            .frame(height: 12)
+
+            WidgetProgressBar(
+                percentage: entry.progress.percentage,
+                color: color,
+                height: 12,
+                cornerRadius: 6
+            )
         }
         .padding()
         .containerBackground(for: .widget) {
@@ -238,7 +233,7 @@ struct LargeWidgetView: View {
 // MARK: - Widget Configuration
 struct DayProgressWidget: Widget {
     let kind: String = "DayProgressWidget"
-    
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DayProgressProvider()) { entry in
             DayProgressWidgetEntryView(entry: entry)
@@ -253,17 +248,13 @@ struct DayProgressWidget: Widget {
 struct DayProgressWidgetEntryView: View {
     @Environment(\.widgetFamily) var family
     let entry: DayProgressEntry
-    
+
     var body: some View {
         switch family {
-        case .systemSmall:
-            SmallWidgetView(entry: entry)
-        case .systemMedium:
-            MediumWidgetView(entry: entry)
-        case .systemLarge:
-            LargeWidgetView(entry: entry)
-        default:
-            MediumWidgetView(entry: entry)
+        case .systemSmall:  SmallWidgetView(entry: entry)
+        case .systemMedium: MediumWidgetView(entry: entry)
+        case .systemLarge:  LargeWidgetView(entry: entry)
+        default:            MediumWidgetView(entry: entry)
         }
     }
 }
@@ -271,11 +262,11 @@ struct DayProgressWidgetEntryView: View {
 #Preview("Small", as: .systemSmall) {
     DayProgressWidget()
 } timeline: {
-    DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.45, timeRemainingSeconds: 39600), displayMode: .both, accentColorName: "green")
+    DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.007, timeRemainingSeconds: 86100), displayMode: .both, accentColorName: "green")
 }
 
 #Preview("Medium", as: .systemMedium) {
     DayProgressWidget()
 } timeline: {
-    DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.45, timeRemainingSeconds: 39600), displayMode: .both, accentColorName: "green")
+    DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.007, timeRemainingSeconds: 86100), displayMode: .both, accentColorName: "green")
 }

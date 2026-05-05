@@ -80,6 +80,28 @@ class SharedSettings {
         get { defaults?.string(forKey: "accentColor") ?? "green" }
         set { defaults?.set(newValue, forKey: "accentColor") }
     }
+
+    // MARK: Custom Color (RGB components, each 0.0–1.0)
+    var customColorComponents: (red: Double, green: Double, blue: Double)? {
+        get {
+            guard defaults?.object(forKey: "customColorRed") != nil else { return nil }
+            let r = defaults?.double(forKey: "customColorRed") ?? 1.0
+            let g = defaults?.double(forKey: "customColorGreen") ?? 0.0
+            let b = defaults?.double(forKey: "customColorBlue") ?? 0.0
+            return (r, g, b)
+        }
+        set {
+            if let c = newValue {
+                defaults?.set(c.red, forKey: "customColorRed")
+                defaults?.set(c.green, forKey: "customColorGreen")
+                defaults?.set(c.blue, forKey: "customColorBlue")
+            } else {
+                defaults?.removeObject(forKey: "customColorRed")
+                defaults?.removeObject(forKey: "customColorGreen")
+                defaults?.removeObject(forKey: "customColorBlue")
+            }
+        }
+    }
     
     // MARK: - Computed Progress
     static func currentProgress(at date: Date = Date()) -> DayProgress {
