@@ -2,6 +2,8 @@ import Foundation
 
 let appGroupID = "group.com.brandonchanfennimore.dayprogress"
 
+// MARK: - Display Mode
+
 enum DisplayMode: String, CaseIterable, Codable {
     case percentageOnly = "percentage"
     case timeRemaining = "timeRemaining"
@@ -14,7 +16,33 @@ enum DisplayMode: String, CaseIterable, Codable {
         case .both: return "Both"
         }
     }
+
+    var shortLabel: String {
+        switch self {
+        case .percentageOnly: return "%"
+        case .timeRemaining: return "Time"
+        case .both: return "Both"
+        }
+    }
 }
+
+// MARK: - App Appearance
+
+enum AppAppearance: String, CaseIterable, Codable {
+    case system = "system"
+    case light = "light"
+    case dark = "dark"
+
+    var label: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+}
+
+// MARK: - Day Boundaries
 
 struct DayBoundaries: Codable {
     var startHour: Int
@@ -29,11 +57,36 @@ struct DayBoundaries: Codable {
     var totalDayMinutes: Int { endTotalMinutes - startTotalMinutes }
 }
 
+// MARK: - Custom Color
+
 struct CustomColor: Codable {
     var red: Double
     var green: Double
     var blue: Double
 }
+
+// MARK: - Progress Timer
+
+struct ProgressTimer: Codable, Identifiable {
+    var id: UUID = UUID()
+    var name: String
+    var startDate: Date
+    var endDate: Date
+    var accentColorName: String = "blue"
+    var customColor: CustomColor? = nil
+    var displayMode: DisplayMode = .both
+
+    func dayProgress(at date: Date = Date()) -> DayProgress {
+        let total = endDate.timeIntervalSince(startDate)
+        guard total > 0 else { return DayProgress(percentage: 0, timeRemainingSeconds: 0) }
+        let elapsed = date.timeIntervalSince(startDate)
+        let clamped = max(0, min(elapsed, total))
+        let remaining = max(0, Int(endDate.timeIntervalSince(date)))
+        return DayProgress(percentage: clamped / total, timeRemainingSeconds: remaining)
+    }
+}
+
+// MARK: - Shared Settings
 
 class SharedSettings {
     static let shared = SharedSettings()
@@ -70,6 +123,7 @@ class SharedSettings {
         set { defaults?.set(newValue, forKey: "accentColor") }
     }
 
+    // Index 0 holds the default Day Progress timer's custom color
     var customColors: [CustomColor] {
         get {
             guard let data = defaults?.data(forKey: "customColors"),
@@ -81,6 +135,28 @@ class SharedSettings {
                 defaults?.set(data, forKey: "customColors")
             }
         }
+    }
+
+    var customTimers: [ProgressTimer] {
+        get {
+            guard let data = defaults?.data(forKey: "customTimers"),
+                  let timers = try? JSONDecoder().decode([ProgressTimer].self, from: data) else { return [] }
+            return timers
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                defaults?.set(data, forKey: "customTimers")
+            }
+        }
+    }
+
+    var appearance: AppAppearance {
+        get {
+            guard let raw = defaults?.string(forKey: "appearance"),
+                  let a = AppAppearance(rawValue: raw) else { return .system }
+            return a
+        }
+        set { defaults?.set(newValue.rawValue, forKey: "appearance") }
     }
 
     static func currentProgress(at date: Date = Date()) -> DayProgress {
@@ -107,6 +183,8 @@ class SharedSettings {
         return DayProgress(percentage: percentage, timeRemainingSeconds: remaining)
     }
 }
+
+// MARK: - Day Progress
 
 struct DayProgress {
     let percentage: Double

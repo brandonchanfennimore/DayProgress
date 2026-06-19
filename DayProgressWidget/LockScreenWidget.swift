@@ -47,7 +47,7 @@ struct AccessoryCircularView: View {
             Text("Day")
                 .font(.system(.caption2, design: .monospaced))
         } currentValueLabel: {
-            Text("\(Int(entry.progress.percentage * 100))")
+            Text("\(Int(entry.progress.percentage * 100))%")
                 .font(.system(.body, design: .monospaced))
                 .fontWeight(.bold)
         }

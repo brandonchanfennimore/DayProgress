@@ -1,10 +1,9 @@
 import SwiftUI
 import Combine
-import WidgetKit
 
 // MARK: - HSB <-> RGB helpers
 
-private func hsbToRGB(h: Double, s: Double, v: Double) -> (r: Double, g: Double, b: Double) {
+func hsbToRGB(h: Double, s: Double, v: Double) -> (r: Double, g: Double, b: Double) {
     guard s > 0 else { return (v, v, v) }
     let i = Int(h * 6) % 6
     let f = h * 6 - Double(Int(h * 6))
@@ -21,7 +20,7 @@ private func hsbToRGB(h: Double, s: Double, v: Double) -> (r: Double, g: Double,
     }
 }
 
-private func rgbToHSB(r: Double, g: Double, b: Double) -> (h: Double, s: Double, v: Double) {
+func rgbToHSB(r: Double, g: Double, b: Double) -> (h: Double, s: Double, v: Double) {
     let maxC = max(r, g, b)
     let minC = min(r, g, b)
     let delta = maxC - minC
@@ -40,202 +39,14 @@ private func rgbToHSB(r: Double, g: Double, b: Double) -> (h: Double, s: Double,
     return (hue, saturation, brightness)
 }
 
-// MARK: - Picker context
+// MARK: - Picker Context
 
-private struct ColorPickerContext: Identifiable {
+struct ColorPickerContext: Identifiable {
     let id = UUID()
-    let editingIndex: Int?
+    let editingIndex: Int?   // non-nil means "editing existing"
     let red: Double
     let green: Double
     let blue: Double
-}
-
-// MARK: - SettingsView
-
-struct SettingsView: View {
-    @State private var displayMode: DisplayMode = SharedSettings.shared.displayMode
-    @State private var boundaries: DayBoundaries = SharedSettings.shared.dayBoundaries
-    @State private var selectedAccent: String = SharedSettings.shared.accentColorName
-    @State private var customColors: [CustomColor] = SharedSettings.shared.customColors
-    @State private var pickerContext: ColorPickerContext?
-
-    @State private var currentProgress: DayProgress = SharedSettings.currentProgress()
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    VStack(spacing: 8) {
-                        Text("Today's Progress")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        ProgressBarView(
-                            progress: currentProgress,
-                            displayMode: displayMode,
-                            color: widgetAccent(for: selectedAccent)
-                        )
-                        .frame(height: 60)
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                Section("Widget Display") {
-                    Picker("Show", selection: $displayMode) {
-                        ForEach(DisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.label).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: displayMode) {
-                        SharedSettings.shared.displayMode = displayMode
-                        reloadWidgets()
-                    }
-                }
-
-                Section("Day Start & End") {
-                    HStack {
-                        Text("Start")
-                        Spacer()
-                        TimePicker(hour: $boundaries.startHour, minute: $boundaries.startMinute)
-                    }
-                    HStack {
-                        Text("End")
-                        Spacer()
-                        TimePicker(hour: $boundaries.endHour, minute: $boundaries.endMinute)
-                    }
-                    Text("Track progress between these times. Default is midnight to 11:59 PM (full day).")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .onChange(of: boundaries.startHour) { saveBoundaries() }
-                .onChange(of: boundaries.startMinute) { saveBoundaries() }
-                .onChange(of: boundaries.endHour) { saveBoundaries() }
-                .onChange(of: boundaries.endMinute) { saveBoundaries() }
-
-                Section("Accent Color") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
-                        ForEach(accentColorOptions) { option in
-                            Circle()
-                                .fill(option.color)
-                                .frame(width: 40, height: 40)
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color.primary, lineWidth: selectedAccent == option.id ? 3 : 0)
-                                        .padding(-3)
-                                )
-                                .onTapGesture {
-                                    selectedAccent = option.id
-                                    SharedSettings.shared.accentColorName = option.id
-                                    reloadWidgets()
-                                }
-                        }
-
-                        ForEach(customColors.indices, id: \.self) { index in
-                            let c = customColors[index]
-                            ZStack {
-                                Circle()
-                                    .fill(Color(red: c.red, green: c.green, blue: c.blue))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Circle()
-                                            .stroke(Color.primary, lineWidth: selectedAccent == "custom_\(index)" ? 3 : 0)
-                                            .padding(-3)
-                                    )
-                                Image(systemName: "slider.horizontal.3")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .shadow(radius: 1)
-                            }
-                            .onTapGesture {
-                                pickerContext = ColorPickerContext(editingIndex: index, red: c.red, green: c.green, blue: c.blue)
-                            }
-                        }
-
-                        if customColors.count < 5 {
-                            ZStack {
-                                Circle()
-                                    .strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 2, dash: [4]))
-                                    .frame(width: 40, height: 40)
-                                Image(systemName: "plus")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundColor(.secondary)
-                            }
-                            .onTapGesture {
-                                pickerContext = ColorPickerContext(editingIndex: nil, red: 0.15, green: 0.69, blue: 0.83)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .sheet(item: $pickerContext) { context in
-                    ColorPickerSheet(
-                        red: context.red,
-                        green: context.green,
-                        blue: context.blue,
-                        isEditing: context.editingIndex != nil
-                    ) { r, g, b in
-                        if let idx = context.editingIndex {
-                            customColors[idx] = CustomColor(red: r, green: g, blue: b)
-                            selectedAccent = "custom_\(idx)"
-                        } else {
-                            let newIdx = customColors.count
-                            customColors.append(CustomColor(red: r, green: g, blue: b))
-                            selectedAccent = "custom_\(newIdx)"
-                        }
-                        SharedSettings.shared.customColors = customColors
-                        SharedSettings.shared.accentColorName = selectedAccent
-                        reloadWidgets()
-                    } onDelete: {
-                        guard let idx = context.editingIndex else { return }
-                        customColors.remove(at: idx)
-                        SharedSettings.shared.customColors = customColors
-                        if selectedAccent == "custom_\(idx)" {
-                            selectedAccent = "green"
-                            SharedSettings.shared.accentColorName = "green"
-                        } else if let selIdx = selectedCustomIndex, selIdx > idx {
-                            selectedAccent = "custom_\(selIdx - 1)"
-                            SharedSettings.shared.accentColorName = "custom_\(selIdx - 1)"
-                        }
-                        reloadWidgets()
-                    }
-                    .presentationDetents([.large])
-                }
-
-                Section("How to Add Widgets") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Long-press your home screen", systemImage: "hand.tap")
-                        Label("Tap the + button (top left)", systemImage: "plus.circle")
-                        Label("Search \"Day Progress\"", systemImage: "magnifyingglass")
-                        Label("Choose a widget size", systemImage: "rectangle.grid.2x2")
-                        Label("For lock screen: Settings → Wallpaper → Customize", systemImage: "lock")
-                    }
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                }
-            }
-            .listSectionSpacing(.compact)
-            .navigationTitle("Day Progress")
-            .onReceive(timer) { _ in
-                currentProgress = SharedSettings.currentProgress()
-            }
-        }
-    }
-
-    private var selectedCustomIndex: Int? {
-        guard selectedAccent.hasPrefix("custom_"),
-              let idx = Int(selectedAccent.dropFirst("custom_".count)) else { return nil }
-        return idx
-    }
-
-    private func saveBoundaries() {
-        SharedSettings.shared.dayBoundaries = boundaries
-        reloadWidgets()
-    }
-
-    private func reloadWidgets() {
-        WidgetCenter.shared.reloadAllTimelines()
-    }
 }
 
 // MARK: - Progress Bar View
@@ -342,7 +153,7 @@ struct HueStrip: View {
     }
 }
 
-// MARK: - Saturation/Brightness Canvas
+// MARK: - Saturation / Brightness Canvas
 
 struct SBCanvas: View {
     let hue: Double
@@ -434,7 +245,6 @@ struct ColorPickerSheet: View {
                 .frame(maxHeight: .infinity)
 
                 VStack(spacing: 12) {
-                    // Hex field
                     HStack(spacing: 4) {
                         Text("#")
                             .font(.system(.title3, design: .monospaced))
@@ -460,7 +270,6 @@ struct ColorPickerSheet: View {
                             }
                     }
 
-                    // RGB fields
                     HStack(spacing: 32) {
                         rgbInput("R", text: $rText, field: .r)
                         rgbInput("G", text: $gText, field: .g)
@@ -491,11 +300,9 @@ struct ColorPickerSheet: View {
                     }
                 }
             }
-            // Sync text fields when sliders/canvas change
-            .onChange(of: hue)       { syncTexts() }
+            .onChange(of: hue)        { syncTexts() }
             .onChange(of: saturation) { syncTexts() }
             .onChange(of: brightness) { syncTexts() }
-            // Normalize the previously focused field when focus moves away
             .onChange(of: activeField) { _ in syncTexts() }
         }
     }
@@ -522,7 +329,6 @@ struct ColorPickerSheet: View {
         }
     }
 
-    // Sync display text from canonical HSB, skipping whichever field is active
     private func syncTexts() {
         let c = hsbToRGB(h: hue, s: saturation, v: brightness)
         let ri = Int(c.r * 255 + 0.5)
@@ -537,8 +343,8 @@ struct ColorPickerSheet: View {
     private func applyHex() {
         guard hexText.count == 6, let v = UInt64(hexText, radix: 16) else { return }
         let r = Double((v >> 16) & 0xFF) / 255
-        let g = Double((v >> 8) & 0xFF) / 255
-        let b = Double(v & 0xFF) / 255
+        let g = Double((v >> 8)  & 0xFF) / 255
+        let b = Double(v         & 0xFF) / 255
         let hsb = rgbToHSB(r: r, g: g, b: b)
         hue = hsb.h; saturation = hsb.s; brightness = hsb.v
     }
@@ -551,8 +357,4 @@ struct ColorPickerSheet: View {
         let hsb = rgbToHSB(r: r, g: g, b: b)
         hue = hsb.h; saturation = hsb.s; brightness = hsb.v
     }
-}
-
-#Preview {
-    SettingsView()
 }

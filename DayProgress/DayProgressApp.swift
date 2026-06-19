@@ -4,7 +4,7 @@ import SwiftUI
 struct DayProgressApp: App {
     var body: some Scene {
         WindowGroup {
-            SettingsView()
+            ContentView()
         }
     }
 }
