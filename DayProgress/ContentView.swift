@@ -37,13 +37,13 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             HomeView()
                 .tabItem {
-                    Label("Home", systemImage: "house.fill")
+                    Label("Progress", systemImage: "chart.bar.fill")
                 }
                 .tag(0)
 
             TimerView()
                 .tabItem {
-                    Label("Timer", systemImage: "timer")
+                    Label("Timer", systemImage: "stopwatch.fill")
                 }
                 .tag(1)
 

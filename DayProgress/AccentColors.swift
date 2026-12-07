@@ -48,3 +48,24 @@ func progressTrackColor(for color: Color) -> Color {
     }
     return color.opacity(0.2)
 }
+
+/// Text in the accent color, made readable: in light mode the accent is darkened until it reaches
+/// 3:1 against white (WCAG large-text minimum). Dark mode keeps the accent as-is (it already passes).
+func readableAccent(_ color: Color, for scheme: ColorScheme) -> Color {
+    guard scheme == .light else { return color }
+    var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        .getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+    while b > 0.05, contrastOnWhite(UIColor(hue: h, saturation: s, brightness: b, alpha: 1)) < 3 {
+        b -= 0.02
+    }
+    return Color(hue: Double(h), saturation: Double(s), brightness: Double(b))
+}
+
+private func contrastOnWhite(_ color: UIColor) -> CGFloat {
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    color.getRed(&r, green: &g, blue: &b, alpha: &a)
+    func linear(_ c: CGFloat) -> CGFloat { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+    let luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    return 1.05 / (luminance + 0.05)
+}

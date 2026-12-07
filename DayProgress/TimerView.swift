@@ -1,24 +1,35 @@
 import SwiftUI
 import ActivityKit
+import UserNotifications
 
 // MARK: - Timer View
 
 struct TimerView: View {
-    // Setup
-    @State private var hours = 0
-    @State private var minutes = 5
-    @State private var seconds = 0
-    @State private var colorName = "green"
-    @State private var customColor: CustomColor?
-    @State private var showMilliseconds = false
-    @State private var showProgressBar = true
+    // Setup, remembered between launches
+    @AppStorage("timer.hours") private var hours = 0
+    @AppStorage("timer.minutes") private var minutes = 5
+    @AppStorage("timer.seconds") private var seconds = 0
+    @AppStorage("timer.colorName") private var colorName = "green"
+    @AppStorage("timer.showMilliseconds") private var showMilliseconds = false
+    @AppStorage("timer.showProgressBar") private var showProgressBar = true
+    @State private var customColor: CustomColor? = TimerView.loadCustomColor()
 
     // Running state: endDate while counting, pausedRemaining while paused, both nil when idle
     @State private var endDate: Date?
     @State private var pausedRemaining: TimeInterval?
     @State private var activity: Activity<TimerActivityAttributes>?
 
+    // Pause/Stop stay hidden until a tap, then hide again after 3s without touches
+    @State private var controlsVisible = false
+    @State private var lastTouch = Date()
+
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var notificationsDenied = false
+    // Auto-hiding controls would be unreachable for VoiceOver / Switch Control users, so keep them shown
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
+    private var showControls: Bool { controlsVisible || voiceOverEnabled || switchControlEnabled }
 
     private var isActive: Bool { endDate != nil || pausedRemaining != nil }
     private var color: Color { timerAccentColor(colorName: colorName, customColor: customColor) }
@@ -28,6 +39,8 @@ struct TimerView: View {
         Group {
             if isActive { runningView } else { setupView }
         }
+        // Cross-fade between setup and countdown instead of a hard cut (fine with Reduce Motion too)
+        .animation(.easeOut(duration: 0.25), value: isActive)
         // Keep the screen on while the Timer tab is open
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
@@ -39,6 +52,9 @@ struct TimerView: View {
         }
         // Rotation only while a timer is running
         .onChange(of: isActive) { _, active in allowRotation(active) }
+        .onChange(of: customColor.map { [$0.red, $0.green, $0.blue] }) { _, _ in
+            UserDefaults.standard.set(try? JSONEncoder().encode(customColor), forKey: "timer.customColor")
+        }
         // Clean up Live Activities left over if the app was quit mid-timer
         .task {
             guard activity == nil, !isActive else { return }
@@ -76,7 +92,7 @@ struct TimerView: View {
                 }
 
                 Section {
-                    Toggle("Show Milliseconds", isOn: $showMilliseconds)
+                    Toggle("Show Hundredths", isOn: $showMilliseconds)
                     Toggle("Show Progress Bar", isOn: $showProgressBar)
                 }
 
@@ -86,10 +102,29 @@ struct TimerView: View {
                             .font(.paperMono(.body, weight: .semibold))
                             .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(color)
+                    .controlSize(.large)
                     .disabled(duration == 0)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                } footer: {
+                    if notificationsDenied {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Notifications are off, so you won't be alerted when a timer ends in the background.")
+                            Link("Turn On in Settings", destination: URL(string: UIApplication.openNotificationSettingsURLString)!)
+                        }
+                        .padding(.top, 8)
+                    }
                 }
             }
             .navigationTitle("Timer")
+            // Re-check on every return to the app (e.g. back from Settings)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                let settings = await UNUserNotificationCenter.current().notificationSettings()
+                notificationsDenied = settings.authorizationStatus == .denied
+            }
         }
     }
 
@@ -126,7 +161,18 @@ struct TimerView: View {
                     }
                 }
                 Spacer()
-                HStack(spacing: 16) {
+                // Destructive Stop on the left, primary Pause on the right, kept apart (Clock app layout)
+                HStack(spacing: 48) {
+                    Button(role: .destructive) {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        stop()
+                    } label: {
+                        Text("Stop")
+                            .font(.paperMono(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+
                     Button(action: togglePause) {
                         Text(pausedRemaining == nil ? "Pause" : "Resume")
                             .font(.paperMono(.body, weight: .semibold))
@@ -134,17 +180,24 @@ struct TimerView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(color)
-
-                    Button(role: .destructive, action: stop) {
-                        Text("Stop")
-                            .font(.paperMono(.body, weight: .semibold))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
                 }
                 .controlSize(.large)
+                // Hidden via opacity so the countdown doesn't shift when buttons appear
+                .opacity(showControls ? 1 : 0)
+                .allowsHitTesting(showControls)
+                .animation(.easeOut(duration: showControls ? 0.25 : 0.2), value: showControls)
             }
             .padding()
+            .contentShape(Rectangle())
+            // Any tap (buttons included) shows the controls and restarts the 3s countdown
+            .simultaneousGesture(TapGesture().onEnded {
+                controlsVisible = true
+                lastTouch = Date()
+            })
+            .task(id: lastTouch) {
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled { controlsVisible = false }
+            }
             .toolbar(.hidden, for: .navigationBar)
             // Landscape: hide the tab bar for a full-screen timer
             .toolbar(verticalSizeClass == .compact ? .hidden : .visible, for: .tabBar)
@@ -169,26 +222,65 @@ struct TimerView: View {
         let end = Date().addingTimeInterval(duration)
         endDate = end
         pausedRemaining = nil
+        controlsVisible = false
+        // Haptics only on meaningful commits (start, stop, pause/resume); reaching zero has its own success haptic
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         startActivity(endDate: end)
+        scheduleDoneNotification(in: duration)
     }
 
     private func togglePause() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         if let paused = pausedRemaining {
             endDate = Date().addingTimeInterval(paused)
             pausedRemaining = nil
+            scheduleDoneNotification(in: paused)
         } else {
             pausedRemaining = remaining(at: Date())
             endDate = nil
+            cancelDoneNotification()
         }
         updateActivity()
     }
 
     private func stop() {
+        cancelDoneNotification()
         endDate = nil
         pausedRemaining = nil
         let finished = activity
         activity = nil
         Task { await finished?.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    // MARK: Notification
+
+    private static let doneNotificationID = "timer.done"
+
+    private func scheduleDoneNotification(in seconds: TimeInterval) {
+        guard seconds > 0 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Timer done"
+        content.body = "Your \(countdownString(duration, milliseconds: false)) timer has finished."
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: Self.doneNotificationID,
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        )
+        let center = UNUserNotificationCenter.current()
+        // Asks for permission on the first Start; later calls return the saved answer
+        Task {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            try? await center.add(request)
+        }
+    }
+
+    private func cancelDoneNotification() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.doneNotificationID])
+    }
+
+    private static func loadCustomColor() -> CustomColor? {
+        UserDefaults.standard.data(forKey: "timer.customColor").flatMap { try? JSONDecoder().decode(CustomColor.self, from: $0) }
     }
 
     // MARK: Live Activity
@@ -226,6 +318,7 @@ struct CountdownDisplay: View {
     let milliseconds: Bool
     let vertical: Bool
     let color: Color
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let parts = countdownUnits(remaining, milliseconds: milliseconds)
@@ -245,10 +338,21 @@ struct CountdownDisplay: View {
             }
         }
         .monospacedDigit()
-        .foregroundStyle(color)
+        .foregroundStyle(readableAccent(color, for: colorScheme))
         .lineLimit(1)
         .minimumScaleFactor(0.2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((Self.spoken.string(from: remaining.rounded(.up)) ?? "") + " remaining")
+        .accessibilityAddTraits(.updatesFrequently)
     }
+
+    /// "5 minutes, 9 seconds"
+    private static let spoken: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .full
+        f.allowedUnits = [.hour, .minute, .second]
+        return f
+    }()
 }
 
 #Preview {

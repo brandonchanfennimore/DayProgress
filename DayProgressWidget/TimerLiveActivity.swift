@@ -7,21 +7,7 @@ import WidgetKit
 struct TimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TimerActivityAttributes.self) { context in
-            VStack(spacing: 8) {
-                HStack {
-                    Image(systemName: context.state.pausedRemaining == nil ? "timer" : "pause.fill")
-                        .font(.paperMono(.title2))
-                    Spacer()
-                    LiveCountdownText(state: context.state)
-                        .font(.paperMono(size: 48, weight: .bold))
-                }
-                if context.attributes.showProgressBar {
-                    LiveProgressBar(attributes: context.attributes, state: context.state)
-                }
-            }
-            .foregroundStyle(context.attributes.color)
-            .tint(context.attributes.color)
-            .padding()
+            LockScreenTimerView(attributes: context.attributes, state: context.state)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
@@ -30,15 +16,41 @@ struct TimerLiveActivity: Widget {
                         .foregroundStyle(context.attributes.color)
                 }
             } compactLeading: {
-                Image(systemName: "timer").foregroundStyle(context.attributes.color)
+                Image(systemName: "stopwatch.fill").foregroundStyle(context.attributes.color)
             } compactTrailing: {
                 LiveCountdownText(state: context.state)
                     .foregroundStyle(context.attributes.color)
                     .frame(maxWidth: 64)
             } minimal: {
-                Image(systemName: "timer").foregroundStyle(context.attributes.color)
+                Image(systemName: "stopwatch.fill").foregroundStyle(context.attributes.color)
             }
         }
+    }
+}
+
+/// Lock screen banner. The Dynamic Island is always black, so it keeps the raw accent.
+struct LockScreenTimerView: View {
+    let attributes: TimerActivityAttributes
+    let state: TimerActivityAttributes.ContentState
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let accent = readableAccent(attributes.color, for: colorScheme)
+        VStack(spacing: 8) {
+            HStack {
+                Image(systemName: state.pausedRemaining == nil ? "stopwatch.fill" : "pause.fill")
+                    .font(.paperMono(.title2))
+                Spacer()
+                LiveCountdownText(state: state)
+                    .font(.paperMono(size: 48, weight: .bold))
+            }
+            if attributes.showProgressBar {
+                LiveProgressBar(attributes: attributes, state: state)
+            }
+        }
+        .foregroundStyle(accent)
+        .tint(accent)
+        .padding()
     }
 }
 

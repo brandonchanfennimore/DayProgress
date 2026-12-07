@@ -16,12 +16,7 @@ struct HomeView: View {
     @State private var draftTimer: ProgressTimer? = nil
     @State private var draftOriginalIndex: Int? = nil
 
-    // Live clock
-    @State private var now: Date = Date()
-    let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-
     var defaultColor: Color { widgetAccent(for: defaultAccent) }
-    var defaultProgress: DayProgress { SharedSettings.currentProgress(at: now) }
 
     // Converts "custom_0" → "custom" for the edit sheet's color grid
     var defaultAccentForPicker: String {
@@ -31,47 +26,51 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    // Default Day Progress card
-                    TimerCard(
-                        title: "Time Left Today",
-                        progress: defaultProgress,
-                        color: defaultColor,
-                        displayMode: defaultDisplayMode,
-                        onEdit: { editingDefault = true }
-                    )
-
-                    // Custom timer cards
-                    ForEach(Array(customTimers.enumerated()), id: \.element.id) { index, timer in
+                // Ticks once a second, only while this tab is on screen
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let now = context.date
+                    VStack(spacing: 16) {
+                        // Default Day Progress card
                         TimerCard(
-                            title: timer.name,
-                            progress: timer.dayProgress(at: now),
-                            color: timerAccentColor(colorName: timer.accentColorName, customColor: timer.customColor),
-                            displayMode: timer.displayMode,
-                            onEdit: {
-                                draftTimer = timer
-                                draftOriginalIndex = index
-                            }
+                            title: "Time Left Today",
+                            progress: SharedSettings.currentProgress(at: now),
+                            color: defaultColor,
+                            displayMode: defaultDisplayMode,
+                            onEdit: { editingDefault = true }
                         )
-                    }
 
-                    // Add timer card (max 3 custom timers)
-                    if customTimers.count < 3 {
-                        AddTimerCard {
-                            let cal = Calendar.current
-                            let today = cal.startOfDay(for: Date())
-                            let start = cal.date(byAdding: .hour, value: 9,  to: today)!
-                            let end   = cal.date(byAdding: .hour, value: 17, to: today)!
-                            draftTimer = ProgressTimer(name: "New Timer", startDate: start, endDate: end)
-                            draftOriginalIndex = nil
+                        // Custom timer cards
+                        ForEach(Array(customTimers.enumerated()), id: \.element.id) { index, timer in
+                            TimerCard(
+                                title: timer.name,
+                                progress: timer.dayProgress(at: now),
+                                color: timerAccentColor(colorName: timer.accentColorName, customColor: timer.customColor),
+                                displayMode: timer.displayMode,
+                                onEdit: {
+                                    draftTimer = timer
+                                    draftOriginalIndex = index
+                                }
+                            )
+                        }
+
+                        // Add timer card (max 3 custom timers)
+                        if customTimers.count < 3 {
+                            AddTimerCard {
+                                let cal = Calendar.current
+                                let today = cal.startOfDay(for: Date())
+                                let start = cal.date(byAdding: .hour, value: 9,  to: today)!
+                                let end   = cal.date(byAdding: .hour, value: 17, to: today)!
+                                draftTimer = ProgressTimer(name: "New Timer", startDate: start, endDate: end)
+                                draftOriginalIndex = nil
+                            }
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
             }
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("Day Progress")
-            .onReceive(ticker) { date in now = date }
         }
         // Default Day Progress edit sheet
         .sheet(isPresented: $editingDefault) {
@@ -136,6 +135,7 @@ struct TimerCard: View {
     let color: Color
     let displayMode: DisplayMode
     let onEdit: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -148,18 +148,27 @@ struct TimerCard: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.secondary)
                         .padding(8)
-                        .background(Color(.secondarySystemBackground))
+                        .background(Color(.tertiarySystemGroupedBackground))
                         .clipShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel("Edit \(title)")
             }
 
             ProgressBarView(progress: progress, displayMode: displayMode, color: color)
         }
         .padding(16)
-        .background(Color(.systemBackground))
+        .background(Color(.secondarySystemGroupedBackground))
         .cornerRadius(16)
-        .shadow(color: .black.opacity(0.07), radius: 8, x: 0, y: 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(progress.percentageText) done, \(progress.timeRemainingText)")
+        .accessibilityAction(named: "Edit", onEdit)
+        .accessibilityAction { onEdit() } // double-tap edits
+        // Layered soft shadows in light mode; dark mode relies on the lighter surface instead
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.04), radius: 1, x: 0, y: 1)
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.06), radius: 12, x: 0, y: 4)
     }
 }
 
@@ -170,33 +179,46 @@ struct AddTimerCard: View {
 
     var body: some View {
         Button(action: onAdd) {
-            ZStack {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(
+                            Color.secondary.opacity(0.6),
+                            style: StrokeStyle(lineWidth: 2, dash: [4])
+                        )
+                        .frame(width: 40, height: 40)
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(.secondary)
+                }
+                Text("Add Timer")
+                    .font(.paperMono(.subheadline))
+                    .foregroundColor(.secondary)
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 100)
+            .background(
                 RoundedRectangle(cornerRadius: 16)
                     .strokeBorder(
                         Color.secondary.opacity(0.5),
                         style: StrokeStyle(lineWidth: 2, dash: [8])
                     )
-                    .frame(height: 100)
-
-                VStack(spacing: 8) {
-                    ZStack {
-                        Circle()
-                            .strokeBorder(
-                                Color.secondary.opacity(0.6),
-                                style: StrokeStyle(lineWidth: 2, dash: [4])
-                            )
-                            .frame(width: 40, height: 40)
-                        Image(systemName: "plus")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.secondary)
-                    }
-                    Text("Add Timer")
-                        .font(.paperMono(.subheadline))
-                        .foregroundColor(.secondary)
-                }
-            }
+            )
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+// MARK: - Pressable Button Style
+
+/// Plain button that scales to 0.97 while pressed, so custom buttons still give touch feedback.
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            // Critically damped spring: instant on press, interruptible if released mid-animation
+            .animation(.spring(response: 0.25, dampingFraction: 1), value: configuration.isPressed)
     }
 }
 
@@ -206,71 +228,47 @@ struct ColorGridPicker: View {
     @Binding var selectedColorName: String
     @Binding var customColor: CustomColor?
 
-    @State private var pickerContext: ColorPickerContext?
+    /// Bridges the system ColorPicker to the stored RGB custom color; picking one selects it.
+    private var customBinding: Binding<Color> {
+        Binding(
+            get: { customColor.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? .cyan },
+            set: { color in
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+                customColor = CustomColor(red: Double(r), green: Double(g), blue: Double(b))
+                selectedColorName = "custom"
+            }
+        )
+    }
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
             ForEach(accentColorOptions) { option in
-                Circle()
-                    .fill(option.color)
-                    .frame(width: 44, height: 44)
-                    .overlay(
-                        Circle()
-                            .stroke(Color.primary, lineWidth: selectedColorName == option.id ? 3 : 0)
-                            .padding(-3)
-                    )
-                    .onTapGesture { selectedColorName = option.id }
+                Button { selectedColorName = option.id } label: {
+                    Circle()
+                        .fill(option.color)
+                        .frame(width: 44, height: 44)
+                        .overlay(selectionRing(selectedColorName == option.id))
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(selectedColorName == option.id ? .isSelected : [])
             }
 
-            // Custom color circle
-            let hasCustom = customColor != nil
-            let customFill: Color = customColor.map {
-                Color(red: $0.red, green: $0.green, blue: $0.blue)
-            } ?? .clear
+            // System color picker (eyedropper, grid, spectrum, sliders, VoiceOver support built in)
+            ColorPicker("Custom color", selection: customBinding, supportsOpacity: false)
+                .labelsHidden()
+                .frame(width: 44, height: 44)
+                .overlay(selectionRing(selectedColorName == "custom").allowsHitTesting(false))
+                .accessibilityLabel("Custom color")
+                .accessibilityAddTraits(selectedColorName == "custom" ? .isSelected : [])
+        }
+    }
 
-            ZStack {
-                if hasCustom {
-                    Circle().fill(customFill)
-                } else {
-                    Circle().fill(
-                        AngularGradient(
-                            colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red],
-                            center: .center
-                        )
-                    )
-                }
-                Circle()
-                    .stroke(Color.primary, lineWidth: selectedColorName == "custom" ? 3 : 0)
-                    .padding(-3)
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white)
-                    .shadow(color: .black.opacity(0.5), radius: 2)
-            }
-            .frame(width: 44, height: 44)
-            .onTapGesture {
-                let c = customColor ?? CustomColor(red: 0.15, green: 0.69, blue: 0.83)
-                pickerContext = ColorPickerContext(
-                    editingIndex: hasCustom ? 0 : nil,
-                    red: c.red, green: c.green, blue: c.blue
-                )
-            }
-        }
-        .sheet(item: $pickerContext) { ctx in
-            ColorPickerSheet(
-                red: ctx.red, green: ctx.green, blue: ctx.blue,
-                isEditing: ctx.editingIndex != nil
-            ) { r, g, b in
-                customColor = CustomColor(red: r, green: g, blue: b)
-                selectedColorName = "custom"
-            } onDelete: {
-                customColor = nil
-                if selectedColorName == "custom" {
-                    selectedColorName = accentColorOptions.first?.id ?? "green"
-                }
-            }
-            .presentationDetents([.large])
-        }
+    private func selectionRing(_ selected: Bool) -> some View {
+        Circle()
+            .stroke(Color.primary, lineWidth: selected ? 3 : 0)
+            .padding(-3)
     }
 }
 
@@ -361,6 +359,11 @@ struct CustomTimerEditSheet: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    /// Needs a name and an end after the start, otherwise the card would sit at 0% forever.
+    private var isValid: Bool {
+        !timer.name.trimmingCharacters(in: .whitespaces).isEmpty && timer.endDate > timer.startDate
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -370,9 +373,16 @@ struct CustomTimerEditSheet: View {
                 }
 
                 // Schedule
-                Section("Schedule") {
+                Section {
                     DatePicker("Start", selection: $timer.startDate)
                     DatePicker("End", selection: $timer.endDate)
+                } header: {
+                    Text("Schedule")
+                } footer: {
+                    if timer.endDate <= timer.startDate {
+                        Text("End must be after start.")
+                            .foregroundStyle(.red)
+                    }
                 }
 
                 // Color
@@ -415,9 +425,11 @@ struct CustomTimerEditSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
+                        timer.name = timer.name.trimmingCharacters(in: .whitespaces)
                         onSave()
                         dismiss()
                     }
+                    .disabled(!isValid)
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

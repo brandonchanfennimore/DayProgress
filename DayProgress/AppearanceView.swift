@@ -18,7 +18,7 @@ struct AppearanceView: View {
                 Section("How to Add Widgets") {
                     Label("Long-press your home screen", systemImage: "hand.tap")
                     Label("Tap the + button (top left)", systemImage: "plus.circle")
-                    Label("Search \"Day Progress\"", systemImage: "magnifyingglass")
+                    Label("Search “Day Progress”", systemImage: "magnifyingglass")
                     Label("Choose a widget size", systemImage: "rectangle.grid.2x2")
                     Label("For lock screen: Settings → Wallpaper → Customize", systemImage: "lock")
                 }

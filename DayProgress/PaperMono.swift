@@ -11,8 +11,12 @@ nonisolated enum PaperMono {
     }
 
     /// UIKit version, for system bars that SwiftUI fonts don't reach.
-    static func uiFont(_ weight: Font.Weight, size: CGFloat) -> UIFont {
-        UIFont(name: name(for: weight), size: size) ?? .systemFont(ofSize: size)
+    /// Pass a text style to scale with Dynamic Type.
+    /// `maxSize` caps growth where text can't wrap (navigation titles).
+    static func uiFont(_ weight: Font.Weight, size: CGFloat, relativeTo style: UIFont.TextStyle? = nil,
+                       maxSize: CGFloat = .greatestFiniteMagnitude) -> UIFont {
+        let font = UIFont(name: name(for: weight), size: size) ?? .systemFont(ofSize: size)
+        return style.map { UIFontMetrics(forTextStyle: $0).scaledFont(for: font, maximumPointSize: maxSize) } ?? font
     }
 
     static func name(for weight: Font.Weight) -> String {
