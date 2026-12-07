@@ -73,13 +73,12 @@ struct ProgressBarView: View {
             HStack {
                 if displayMode == .percentageOnly || displayMode == .both {
                     Text(progress.percentageText)
-                        .font(.system(.body, design: .monospaced))
-                        .fontWeight(.semibold)
+                        .font(.paperMono(.body, weight: .semibold))
                 }
                 Spacer()
                 if displayMode == .timeRemaining || displayMode == .both {
                     Text(progress.timeRemainingText)
-                        .font(.system(.body, design: .monospaced))
+                        .font(.paperMono(.body))
                         .foregroundColor(.secondary)
                 }
             }
@@ -247,11 +246,10 @@ struct ColorPickerSheet: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 4) {
                         Text("#")
-                            .font(.system(.title3, design: .monospaced))
+                            .font(.paperMono(.title3))
                             .foregroundColor(.secondary)
                         TextField("rrggbb", text: $hexText)
-                            .font(.system(.title3, design: .monospaced))
-                            .fontWeight(.semibold)
+                            .font(.paperMono(.title3, weight: .semibold))
                             .multilineTextAlignment(.center)
                             .focused($activeField, equals: .hex)
                             .keyboardType(.asciiCapable)
@@ -311,8 +309,7 @@ struct ColorPickerSheet: View {
     private func rgbInput(_ label: String, text: Binding<String>, field: EditField) -> some View {
         VStack(spacing: 2) {
             TextField("", text: text)
-                .font(.system(.title3, design: .monospaced))
-                .fontWeight(.bold)
+                .font(.paperMono(.title3, weight: .bold))
                 .multilineTextAlignment(.center)
                 .focused($activeField, equals: field)
                 .keyboardType(.numberPad)
@@ -324,7 +321,7 @@ struct ColorPickerSheet: View {
                     applyRGB()
                 }
             Text(label)
-                .font(.caption)
+                .font(.paperMono(.caption))
                 .foregroundColor(.secondary)
         }
     }

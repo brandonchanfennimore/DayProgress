@@ -29,8 +29,16 @@ struct TimerView: View {
             if isActive { runningView } else { setupView }
         }
         // Keep the screen on while the Timer tab is open
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            allowRotation(isActive)
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            allowRotation(false)
+        }
+        // Rotation only while a timer is running
+        .onChange(of: isActive) { _, active in allowRotation(active) }
         // Clean up Live Activities left over if the app was quit mid-timer
         .task {
             guard activity == nil, !isActive else { return }
@@ -75,7 +83,7 @@ struct TimerView: View {
                 Section {
                     Button(action: start) {
                         Text("Start")
-                            .fontWeight(.semibold)
+                            .font(.paperMono(.body, weight: .semibold))
                             .frame(maxWidth: .infinity)
                     }
                     .disabled(duration == 0)
@@ -95,47 +103,60 @@ struct TimerView: View {
     // MARK: Running
 
     private var runningView: some View {
-        VStack {
-            Spacer()
-            TimelineView(.animation(minimumInterval: showMilliseconds ? nil : 0.1, paused: pausedRemaining != nil)) { context in
-                let left = remaining(at: context.date)
-                VStack(spacing: 24) {
-                    CountdownDisplay(
-                        remaining: left,
-                        milliseconds: showMilliseconds,
-                        vertical: verticalSizeClass != .compact, // compact height = landscape
-                        color: color
-                    )
-                    if showProgressBar {
-                        // Fills up as time elapses, same bar as the Home tab
-                        ProgressBarView(
-                            progress: DayProgress(percentage: 1 - left / duration, timeRemainingSeconds: Int(left)),
-                            displayMode: .percentageOnly,
+        NavigationStack {
+            VStack {
+                Spacer()
+                TimelineView(.animation(minimumInterval: showMilliseconds ? nil : 0.1, paused: pausedRemaining != nil)) { context in
+                    let left = remaining(at: context.date)
+                    VStack(spacing: 24) {
+                        CountdownDisplay(
+                            remaining: left,
+                            milliseconds: showMilliseconds,
+                            vertical: verticalSizeClass != .compact, // compact height = landscape
                             color: color
                         )
+                        if showProgressBar {
+                            // Fills up as time elapses, same bar as the Home tab
+                            ProgressBarView(
+                                progress: DayProgress(percentage: 1 - left / duration, timeRemainingSeconds: Int(left)),
+                                displayMode: .percentageOnly,
+                                color: color
+                            )
+                        }
                     }
                 }
-            }
-            Spacer()
-            HStack(spacing: 16) {
-                Button(action: togglePause) {
-                    Text(pausedRemaining == nil ? "Pause" : "Resume")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(color)
+                Spacer()
+                HStack(spacing: 16) {
+                    Button(action: togglePause) {
+                        Text(pausedRemaining == nil ? "Pause" : "Resume")
+                            .font(.paperMono(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(color)
 
-                Button(role: .destructive, action: stop) {
-                    Text("Stop")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
+                    Button(role: .destructive, action: stop) {
+                        Text("Stop")
+                            .font(.paperMono(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
+                .controlSize(.large)
             }
-            .controlSize(.large)
+            .padding()
+            .toolbar(.hidden, for: .navigationBar)
+            // Landscape: hide the tab bar for a full-screen timer
+            .toolbar(verticalSizeClass == .compact ? .hidden : .visible, for: .tabBar)
         }
-        .padding()
+    }
+
+    private func allowRotation(_ allowed: Bool) {
+        AppDelegate.orientationLock = allowed ? .allButUpsideDown : .portrait
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        // Snap back to portrait if the timer stops while sideways
+        if !allowed { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) }
     }
 
     private func remaining(at date: Date) -> TimeInterval {
@@ -212,15 +233,15 @@ struct CountdownDisplay: View {
             if vertical {
                 VStack(spacing: -10) {
                     ForEach(Array(parts.units.enumerated()), id: \.offset) { _, unit in
-                        Text(unit).font(.system(size: 150, weight: .bold, design: .rounded))
+                        Text(unit).font(.paperMono(size: 150, weight: .bold))
                     }
                     if let fraction = parts.fraction {
-                        Text(fraction).font(.system(size: 60, weight: .bold, design: .rounded))
+                        Text(fraction).font(.paperMono(size: 60, weight: .bold))
                     }
                 }
             } else {
                 Text(countdownString(remaining, milliseconds: milliseconds))
-                    .font(.system(size: 200, weight: .bold, design: .rounded))
+                    .font(.paperMono(size: 200, weight: .bold))
             }
         }
         .monospacedDigit()

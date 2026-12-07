@@ -77,7 +77,7 @@ struct SmallWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Day")
-                .font(.system(.caption2, design: .monospaced))
+                .font(.paperMono(.caption2))
                 .foregroundColor(.secondary)
 
             Spacer()
@@ -95,18 +95,16 @@ struct SmallWidgetView: View {
                     VStack(spacing: 1) {
                         if entry.displayMode == .timeRemaining {
                             Text(entry.progress.shortTimeText)
-                                .font(.system(.subheadline, design: .monospaced))
-                                .fontWeight(.bold)
+                                .font(.paperMono(.subheadline, weight: .bold))
                                 .minimumScaleFactor(0.6)
                         } else {
                             Text(entry.progress.percentageText)
-                                .font(.system(.title2, design: .monospaced))
-                                .fontWeight(.bold)
+                                .font(.paperMono(.title2, weight: .bold))
                                 .minimumScaleFactor(0.6)
                         }
                         if entry.displayMode == .both {
                             Text(entry.progress.shortTimeText)
-                                .font(.system(.caption2, design: .monospaced))
+                                .font(.paperMono(.caption2))
                                 .foregroundColor(.secondary)
                                 .minimumScaleFactor(0.6)
                         }
@@ -132,10 +130,10 @@ struct MediumWidgetView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Day Progress")
-                    .font(.headline)
+                    .font(.paperMono(.headline))
                 Spacer()
                 Text(entry.date, style: .time)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.paperMono(.caption))
                     .foregroundColor(.secondary)
             }
 
@@ -149,13 +147,12 @@ struct MediumWidgetView: View {
             HStack {
                 if entry.displayMode == .percentageOnly || entry.displayMode == .both {
                     Text(entry.progress.percentageText)
-                        .font(.system(.body, design: .monospaced))
-                        .fontWeight(.semibold)
+                        .font(.paperMono(.body, weight: .semibold))
                 }
                 Spacer()
                 if entry.displayMode == .timeRemaining || entry.displayMode == .both {
                     Text(entry.progress.timeRemainingText)
-                        .font(.system(.body, design: .monospaced))
+                        .font(.paperMono(.body))
                         .foregroundColor(.secondary)
                 }
             }
@@ -177,15 +174,14 @@ struct LargeWidgetView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Day Progress")
-                        .font(.title2)
-                        .fontWeight(.bold)
+                        .font(.paperMono(.title2, weight: .bold))
                     Text(entry.date.formatted(date: .complete, time: .omitted))
-                        .font(.subheadline)
+                        .font(.paperMono(.subheadline))
                         .foregroundColor(.secondary)
                 }
                 Spacer()
                 Text(entry.date, style: .time)
-                    .font(.system(.title3, design: .monospaced))
+                    .font(.paperMono(.title3))
                     .foregroundColor(.secondary)
             }
 
@@ -203,10 +199,9 @@ struct LargeWidgetView: View {
 
                     VStack(spacing: 4) {
                         Text(entry.progress.percentageText)
-                            .font(.system(.title, design: .monospaced))
-                            .fontWeight(.bold)
+                            .font(.paperMono(.title, weight: .bold))
                         Text(entry.progress.timeRemainingText)
-                            .font(.system(.caption, design: .monospaced))
+                            .font(.paperMono(.caption))
                             .foregroundColor(.secondary)
                     }
                 }

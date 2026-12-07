@@ -45,11 +45,10 @@ struct AccessoryCircularView: View {
     var body: some View {
         Gauge(value: entry.progress.percentage) {
             Text("Day")
-                .font(.system(.caption2, design: .monospaced))
+                .font(.paperMono(.caption2))
         } currentValueLabel: {
             Text("\(Int(entry.progress.percentage * 100))%")
-                .font(.system(.body, design: .monospaced))
-                .fontWeight(.bold)
+                .font(.paperMono(.body, weight: .bold))
         }
         .gaugeStyle(.accessoryCircular)
         .containerBackground(for: .widget) { Color.clear }
@@ -64,11 +63,11 @@ struct AccessoryRectangularView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("Day Progress")
-                    .font(.headline)
+                    .font(.paperMono(.headline))
                     .widgetAccentable()
                 Spacer()
                 Text(entry.progress.percentageText)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.paperMono(.caption))
             }
             
             Gauge(value: entry.progress.percentage) {
@@ -78,7 +77,7 @@ struct AccessoryRectangularView: View {
             
             if entry.displayMode == .timeRemaining || entry.displayMode == .both {
                 Text(entry.progress.timeRemainingText)
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.paperMono(.caption2))
                     .foregroundColor(.secondary)
             }
         }

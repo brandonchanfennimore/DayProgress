@@ -22,7 +22,7 @@ struct AppearanceView: View {
                     Label("Choose a widget size", systemImage: "rectangle.grid.2x2")
                     Label("For lock screen: Settings → Wallpaper → Customize", systemImage: "lock")
                 }
-                .font(.subheadline)
+                .font(.paperMono(.subheadline))
                 .foregroundColor(.secondary)
             }
             .navigationTitle("Settings")

@@ -10,10 +10,10 @@ struct TimerLiveActivity: Widget {
             VStack(spacing: 8) {
                 HStack {
                     Image(systemName: context.state.pausedRemaining == nil ? "timer" : "pause.fill")
-                        .font(.title2)
+                        .font(.paperMono(.title2))
                     Spacer()
                     LiveCountdownText(state: context.state)
-                        .font(.system(size: 48, weight: .bold, design: .rounded))
+                        .font(.paperMono(size: 48, weight: .bold))
                 }
                 if context.attributes.showProgressBar {
                     LiveProgressBar(attributes: context.attributes, state: context.state)
@@ -26,7 +26,7 @@ struct TimerLiveActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
                     LiveCountdownText(state: context.state)
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .font(.paperMono(size: 40, weight: .bold))
                         .foregroundStyle(context.attributes.color)
                 }
             } compactLeading: {

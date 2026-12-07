@@ -48,6 +48,7 @@ struct ContentView: View {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
         }
+        .font(.paperMono(.body)) // default for any Text without its own font
         .environmentObject(appState)
         .preferredColorScheme(appState.appearance.colorScheme)
     }

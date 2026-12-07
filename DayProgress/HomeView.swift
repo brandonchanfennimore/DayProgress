@@ -141,7 +141,7 @@ struct TimerCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 Text(title)
-                    .font(.headline)
+                    .font(.paperMono(.headline))
                 Spacer()
                 Button(action: onEdit) {
                     Image(systemName: "pencil")
@@ -191,7 +191,7 @@ struct AddTimerCard: View {
                             .foregroundColor(.secondary)
                     }
                     Text("Add Timer")
-                        .font(.subheadline)
+                        .font(.paperMono(.subheadline))
                         .foregroundColor(.secondary)
                 }
             }
@@ -304,7 +304,7 @@ struct DefaultTimerEditSheet: View {
                         Image(systemName: "lock.fill")
                         Text("These settings are fixed for the default Day Progress timer.")
                     }
-                    .font(.caption)
+                    .font(.paperMono(.caption))
                     .foregroundColor(.secondary)
                 }
 
@@ -346,7 +346,7 @@ struct DefaultTimerEditSheet: View {
                 .foregroundColor(.secondary)
             Image(systemName: "lock.fill")
                 .foregroundColor(.secondary)
-                .font(.caption)
+                .font(.paperMono(.caption))
         }
     }
 }
