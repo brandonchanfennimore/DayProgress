@@ -34,7 +34,7 @@ struct HomeView: View {
                 VStack(spacing: 16) {
                     // Default Day Progress card
                     TimerCard(
-                        title: "Day Progress",
+                        title: "Time Left Today",
                         progress: defaultProgress,
                         color: defaultColor,
                         displayMode: defaultDisplayMode,
@@ -297,7 +297,7 @@ struct DefaultTimerEditSheet: View {
             List {
                 // Locked fields
                 Section {
-                    lockedRow(label: "Name", value: "Day Progress")
+                    lockedRow(label: "Name", value: "Time Left Today")
                     lockedRow(label: "Tracks", value: "Full Day")
                 } footer: {
                     HStack(spacing: 4) {
@@ -324,7 +324,7 @@ struct DefaultTimerEditSheet: View {
                     .pickerStyle(.segmented)
                 }
             }
-            .navigationTitle("Day Progress")
+            .navigationTitle("Time Left Today")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
