@@ -30,23 +30,28 @@ extension AppAppearance {
 
 struct ContentView: View {
     @StateObject private var appState = AppState()
+    // Explicit selection so the Timer tab swapping setup/running views doesn't bounce back to Home
+    @State private var selectedTab = 0
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             HomeView()
                 .tabItem {
                     Label("Home", systemImage: "house.fill")
                 }
+                .tag(0)
 
             TimerView()
                 .tabItem {
                     Label("Timer", systemImage: "timer")
                 }
+                .tag(1)
 
             AppearanceView()
                 .tabItem {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
+                .tag(2)
         }
         .font(.paperMono(.body)) // default for any Text without its own font
         .environmentObject(appState)
