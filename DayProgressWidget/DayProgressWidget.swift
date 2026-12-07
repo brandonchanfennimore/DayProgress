@@ -72,7 +72,8 @@ struct WidgetProgressBar: View {
 // MARK: - Small Widget View
 struct SmallWidgetView: View {
     let entry: DayProgressEntry
-    var color: Color { widgetAccent(for: entry.accentColorName) }
+    @Environment(\.colorScheme) private var colorScheme
+    var color: Color { readableAccent(widgetAccent(for: entry.accentColorName), for: colorScheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -124,7 +125,8 @@ struct SmallWidgetView: View {
 // MARK: - Medium Widget View
 struct MediumWidgetView: View {
     let entry: DayProgressEntry
-    var color: Color { widgetAccent(for: entry.accentColorName) }
+    @Environment(\.colorScheme) private var colorScheme
+    var color: Color { readableAccent(widgetAccent(for: entry.accentColorName), for: colorScheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -167,7 +169,8 @@ struct MediumWidgetView: View {
 // MARK: - Large Widget View
 struct LargeWidgetView: View {
     let entry: DayProgressEntry
-    var color: Color { widgetAccent(for: entry.accentColorName) }
+    @Environment(\.colorScheme) private var colorScheme
+    var color: Color { readableAccent(widgetAccent(for: entry.accentColorName), for: colorScheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

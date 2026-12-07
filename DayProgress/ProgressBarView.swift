@@ -6,8 +6,10 @@ struct ProgressBarView: View {
     let progress: DayProgress
     let displayMode: DisplayMode
     let color: Color
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let color = readableAccent(color, for: colorScheme) // light colors stay visible on white
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {

@@ -25,6 +25,7 @@ struct TimerView: View {
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @State private var notificationsDenied = false
     // Auto-hiding controls would be unreachable for VoiceOver / Switch Control users, so keep them shown
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -100,6 +101,7 @@ struct TimerView: View {
                     Button(action: start) {
                         Text("Start")
                             .font(.paperMono(.body, weight: .semibold))
+                            .foregroundStyle(labelColor(onFill: color))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -169,6 +171,7 @@ struct TimerView: View {
                     } label: {
                         Text("Stop")
                             .font(.paperMono(.body, weight: .semibold))
+                            .foregroundStyle(readableAccent(.red, for: colorScheme, minContrast: 4.5))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -176,6 +179,7 @@ struct TimerView: View {
                     Button(action: togglePause) {
                         Text(pausedRemaining == nil ? "Pause" : "Resume")
                             .font(.paperMono(.body, weight: .semibold))
+                            .foregroundStyle(labelColor(onFill: color))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
