@@ -6,5 +6,6 @@ struct DayProgressWidgetBundle: WidgetBundle {
     var body: some Widget {
         DayProgressWidget()
         LockScreenWidget()
+        TimerLiveActivity()
     }
 }

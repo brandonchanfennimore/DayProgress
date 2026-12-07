@@ -38,6 +38,11 @@ struct ContentView: View {
                     Label("Home", systemImage: "house.fill")
                 }
 
+            TimerView()
+                .tabItem {
+                    Label("Timer", systemImage: "timer")
+                }
+
             AppearanceView()
                 .tabItem {
                     Label("Settings", systemImage: "gearshape.fill")
