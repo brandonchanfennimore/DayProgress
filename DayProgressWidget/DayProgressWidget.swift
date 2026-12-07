@@ -118,7 +118,7 @@ struct SmallWidgetView: View {
             Spacer()
         }
         .containerBackground(for: .widget) {
-            Color(.systemBackground)
+            widgetBackground
         }
     }
 }
@@ -162,7 +162,7 @@ struct MediumWidgetView: View {
         }
         .padding(10)
         .containerBackground(for: .widget) {
-            Color(.systemBackground)
+            widgetBackground
         }
     }
 }
@@ -225,7 +225,7 @@ struct LargeWidgetView: View {
         }
         .padding()
         .containerBackground(for: .widget) {
-            Color(.systemBackground)
+            widgetBackground
         }
     }
 }
@@ -270,3 +270,10 @@ struct DayProgressWidgetEntryView: View {
 } timeline: {
     DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.007, timeRemainingSeconds: 86100), displayMode: .both, accentColorName: "green")
 }
+
+/// Widget background: system white in light mode, #141413 in dark mode.
+private let widgetBackground = Color(UIColor { traits in
+    traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0x14 / 255, green: 0x14 / 255, blue: 0x13 / 255, alpha: 1)
+        : .systemBackground
+})
