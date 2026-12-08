@@ -1,53 +1,87 @@
 # Day Progress
 
-An iOS app + widget that shows how much of a time window (a day, or a custom range) has elapsed as a progress bar — on your home screen or lock screen.
+An iOS app and widget that show how much of a time window (a day, or a custom range) has passed, plus a full-screen countdown timer with a Live Activity on the lock screen.
+
+<p align="center">
+  <img src="screenshots/progress-light.png" width="200" alt="Progress tab in light mode">
+  <img src="screenshots/progress-dark.png" width="200" alt="Progress tab in dark mode">
+  <img src="screenshots/timer-setup.png" width="200" alt="Timer setup with duration wheels and accent colors">
+  <img src="screenshots/timer-running.png" width="200" alt="Timer counting down with a progress bar">
+</p>
 
 ## Features
 
-- **Default "Day Progress" timer** — tracks a configurable daily window (default: full day, midnight to 11:59pm)
-- **Up to 3 custom timers** — arbitrary start/end date-times with their own name, color, and display mode (e.g. "Sprint," "Vacation Countdown")
-- **7 preset accent colors + full custom color picker** (hue strip + saturation/brightness canvas + hex/RGB text entry)
-- **Display modes** — percentage only, time remaining only, or both
-- **Light/Dark/System appearance**
-- **Home & Lock Screen widgets** via WidgetKit, kept in sync with the app through an App Group
+### Progress
+- **"Time Left Today" card**: tracks a daily window you set (default is the full day, midnight to 11:59pm).
+- **Up to 3 custom timers**: each has its own start and end date-time, name, color, and display mode (e.g. "Sprint", "Vacation Countdown"). End must be after start.
+- **Display modes**: percentage only, time remaining only, or both.
+
+### Timer
+- Hours, minutes, and seconds wheels, an accent color, and toggles for hundredths and a progress bar.
+- Large countdown that switches between a portrait and a landscape layout. Rotation is only unlocked while a timer is running, and the tab bar hides in landscape.
+- Pause and Stop appear on tap and hide again after 3 seconds.
+- The screen stays on while the Timer tab is open.
+- A notification fires when the timer ends.
+- **Live Activity** on the lock screen and in the Dynamic Island, with the same color and settings.
+
+### Everywhere
+- 7 preset accent colors plus the system color picker. Light colors are darkened automatically in light mode, and button text switches between black and white to stay readable.
+- Light, Dark, or System appearance.
+- **Home and Lock Screen widgets** via WidgetKit, kept in sync with the app through an App Group.
+- [Paper Mono](DayProgress/Fonts/PaperMono-OFL.txt) typeface (OFL), scaled with Dynamic Type.
+- VoiceOver labels and haptics.
 
 ## Tech Stack
 
-- Swift / SwiftUI
-- WidgetKit (home + lock screen widgets)
-- App Groups + `UserDefaults(suiteName:)` for sharing state between the app and widget extension
-- `Codable` structs persisted as JSON blobs in shared `UserDefaults`
+- Swift / SwiftUI, iOS 17.6+
+- WidgetKit (home and lock screen widgets)
+- ActivityKit (timer Live Activity)
+- UserNotifications (timer-done alert)
+- App Groups + `UserDefaults(suiteName:)` to share state between the app and the widget extension
 
 ## Project Structure
 
+### App (`DayProgress/`)
+
 | File | Responsibility |
 |---|---|
-| `DayProgressApp.swift` | App entry point |
-| `ContentView.swift` | Root `TabView` (Home / Settings), holds `AppState` (appearance) |
-| `HomeView.swift` | Main screen — timer cards, add/edit sheets, color grid picker |
-| `SettingsView.swift` | HSB↔RGB color math, the custom color picker sheet (hue strip, SB canvas, hex/RGB fields) |
-| `AppearanceView.swift` | Appearance picker + "how to add a widget" instructions |
-| `AccentColors.swift` | Accent color presets + resolution logic (including `custom_N` widget encoding) |
-| `SharedSettings.swift` | Data models (`ProgressTimer`, `DayBoundaries`, `CustomColor`, `DisplayMode`, `AppAppearance`) and the `SharedSettings` wrapper around App Group `UserDefaults` |
+| `DayProgressApp.swift` | App entry point, font registration, UIKit bar appearance, orientation lock |
+| `ContentView.swift` | Root `TabView` (Progress / Timer / Settings), holds `AppState` (appearance) |
+| `HomeView.swift` | Progress tab: timer cards, add/edit sheets, color grid picker |
+| `TimerView.swift` | Timer tab: setup form, running countdown, controls, notifications, Live Activity start/update |
+| `ProgressBarView.swift` | Shared progress bar |
+| `AppearanceView.swift` | Settings tab: appearance picker and "how to add a widget" instructions |
+| `AccentColors.swift`* | Accent presets, `custom_N` widget encoding, contrast helpers (`readableAccent`, `labelColor`) |
+| `SharedSettings.swift`* | Data models (`ProgressTimer`, `DayBoundaries`, `CustomColor`, `DisplayMode`, `AppAppearance`) and the App Group `UserDefaults` wrapper |
+| `TimerActivity.swift`* | `TimerActivityAttributes` and countdown formatting |
+| `PaperMono.swift`* | Font registration and `Font.paperMono` helpers |
 
-**Note:** the widget extension target itself (the `.swift` files that actually implement the `TimelineProvider`/`WidgetConfiguration`) wasn't in the files I was given — this README covers the main app target. If you want the widget target documented too, send those files over and I'll fold it in.
+\* Also compiled into the widget extension.
+
+### Widget extension (`DayProgressWidget/`)
+
+| File | Responsibility |
+|---|---|
+| `DayProgressWidgetBundle.swift` | Registers the home widget, lock screen widget, and Live Activity |
+| `DayProgressWidget.swift` | Home screen widget (small / medium / large) |
+| `LockScreenWidget.swift` | Lock screen accessory widgets |
+| `TimerLiveActivity.swift` | Lock screen and Dynamic Island UI for the running timer |
 
 ## How State Sharing Works
 
-The app and widget extension don't talk to each other directly — they both read/write the same `UserDefaults(suiteName: "group.com.brandonchanfennimore.dayprogress")` via `SharedSettings.shared`. Whenever the app changes a setting (accent color, timers, display mode), it calls `WidgetCenter.shared.reloadAllTimelines()` to force the widget to pick up the change.
+The app and widget extension don't talk to each other directly. Both read and write the same `UserDefaults(suiteName: "group.com.brandonchanfennimore.dayprogress")` through `SharedSettings.shared`. When the app changes a setting, it calls `WidgetCenter.shared.reloadAllTimelines()` so the widget picks it up.
 
-Persisted keys: `displayMode`, `dayBoundaries`, `accentColor`, `customColors`, `customTimers`, `appearance`.
+Persisted keys: `displayMode`, `dayBoundaries`, `accentColor`, `customColors`, `customTimers`, `appearance`. Timer tab settings (`timer.*`) live in the app's standard `UserDefaults`.
 
 ## Setup
 
-1. Open the project in Xcode.
-2. Both the app target and the widget extension target need the **same App Group** entitlement (`group.com.brandonchanfennimore.dayprogress`, or your own group ID — update `appGroupID` in `SharedSettings.swift` if you rename it).
-3. Build and run on a simulator or device (iOS 16+ recommended for the widget APIs in use — confirm against your deployment target in Xcode).
-4. To add a widget: long-press the home screen → **+** → search "Day Progress" → choose a size. (This flow is also shown in-app under Settings.)
+1. Open `DayProgress.xcodeproj` in Xcode.
+2. Give the app target and the widget extension target the **same App Group** entitlement (`group.com.brandonchanfennimore.dayprogress`, or your own; update `appGroupID` in `SharedSettings.swift` if you rename it).
+3. Build and run on a simulator or device running iOS 17.6 or later.
+4. To add a widget: long-press the home screen, tap **+**, search "Day Progress", and choose a size. (The Settings tab shows this too.)
 
 ## Notes for Future Work
 
-- **Custom timer cap is hardcoded to 3** (`customTimers.count < 3` in `HomeView.swift`) with no UI explanation for *why* 3 — if that's a deliberate product decision, worth a code comment; if it's arbitrary, worth revisiting.
-- **No validation on custom timer start/end dates** — nothing stops a user from setting `endDate` before `startDate`. `dayProgress(at:)` in `SharedSettings.swift` guards against `total <= 0` by returning 0%, so it won't crash, but the UI will silently show a timer stuck at 0% with no explanation to the user.
-- **Force-unwraps in `HomeView.swift`** (`Calendar.current.date(byAdding:...)!` when creating a new timer) — safe today since the inputs are hardcoded constants, but worth being aware of as a pattern if that code path grows.
-- The custom color picker (`SettingsView.swift`) has real interaction complexity (drag gestures, HSB↔RGB↔hex round-tripping) with no automated tests visible — if this is actively maintained, that's the part most likely to regress silently.
+- **The custom timer cap is hardcoded to 3** (`customTimers.count < 3` in `HomeView.swift`) with no UI explanation. If that's deliberate, add a comment; if not, revisit it.
+- **Force-unwraps in `HomeView.swift`** (`cal.date(byAdding:...)!` when creating a new timer) are safe today because the inputs are constants, but watch them if that code grows.
+- **No automated tests.** The contrast helpers in `AccentColors.swift` and the countdown formatting in `TimerActivity.swift` are the easiest places to start.
