@@ -6,14 +6,10 @@ struct AppearanceView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("App Appearance") {
-                    Picker("Appearance", selection: $appState.appearance) {
-                        ForEach(AppAppearance.allCases, id: \.self) { a in
-                            Text(a.label).tag(a)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                Section {
+                    ThemePicker(title: "App Theme", selection: $appState.themeID)
                 }
+                .listRowBackground(appState.theme.rowBackground)
 
                 Section("How to Add Widgets") {
                     Label("Long-press your home screen", systemImage: "hand.tap")
@@ -23,9 +19,12 @@ struct AppearanceView: View {
                     Label("For lock screen: Settings → Wallpaper → Customize", systemImage: "lock")
                 }
                 .font(.paperMono(.subheadline))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
+                .listRowBackground(appState.theme.rowBackground)
             }
+            .themedList(appState.theme)
             .navigationTitle("Settings")
+            .toolbarTitleDisplayMode(.inlineLarge) // title sits in the bar, no empty band above it
         }
     }
 }

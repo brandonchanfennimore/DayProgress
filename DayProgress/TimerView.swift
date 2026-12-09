@@ -9,10 +9,9 @@ struct TimerView: View {
     @AppStorage("timer.hours") private var hours = 0
     @AppStorage("timer.minutes") private var minutes = 5
     @AppStorage("timer.seconds") private var seconds = 0
-    @AppStorage("timer.colorName") private var colorName = "green"
+    @AppStorage("timer.themeID") private var themeID = Theme.system.id
     @AppStorage("timer.showMilliseconds") private var showMilliseconds = false
     @AppStorage("timer.showProgressBar") private var showProgressBar = true
-    @State private var customColor: CustomColor? = TimerView.loadCustomColor()
 
     // Running state: endDate while counting, pausedRemaining while paused, both nil when idle
     @State private var endDate: Date?
@@ -26,6 +25,7 @@ struct TimerView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appTheme) private var appTheme
     @State private var notificationsDenied = false
     // Auto-hiding controls would be unreachable for VoiceOver / Switch Control users, so keep them shown
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -33,7 +33,8 @@ struct TimerView: View {
     private var showControls: Bool { controlsVisible || voiceOverEnabled || switchControlEnabled }
 
     private var isActive: Bool { endDate != nil || pausedRemaining != nil }
-    private var color: Color { timerAccentColor(colorName: colorName, customColor: customColor) }
+    private var theme: Theme { Theme.named(themeID) }
+    private var color: Color { theme.accent }
     private var duration: TimeInterval { TimeInterval(hours * 3600 + minutes * 60 + seconds) }
 
     var body: some View {
@@ -53,9 +54,6 @@ struct TimerView: View {
         }
         // Rotation only while a timer is running
         .onChange(of: isActive) { _, active in allowRotation(active) }
-        .onChange(of: customColor.map { [$0.red, $0.green, $0.blue] }) { _, _ in
-            UserDefaults.standard.set(try? JSONEncoder().encode(customColor), forKey: "timer.customColor")
-        }
         // Clean up Live Activities left over if the app was quit mid-timer
         .task {
             guard activity == nil, !isActive else { return }
@@ -86,16 +84,18 @@ struct TimerView: View {
                     }
                     .frame(height: 160)
                 }
+                .listRowBackground(appTheme.rowBackground)
 
-                Section("Accent Color") {
-                    ColorGridPicker(selectedColorName: $colorName, customColor: $customColor)
-                        .padding(.vertical, 6)
+                Section {
+                    ThemePicker(title: "Theme", selection: $themeID)
                 }
+                .listRowBackground(appTheme.rowBackground)
 
                 Section {
                     Toggle("Show Hundredths", isOn: $showMilliseconds)
                     Toggle("Show Progress Bar", isOn: $showProgressBar)
                 }
+                .listRowBackground(appTheme.rowBackground)
 
                 Section {
                     Button(action: start) {
@@ -120,7 +120,9 @@ struct TimerView: View {
                     }
                 }
             }
+            .themedList(appTheme)
             .navigationTitle("Timer")
+            .toolbarTitleDisplayMode(.inlineLarge) // title sits in the bar, no empty band above it
             // Re-check on every return to the app (e.g. back from Settings)
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
@@ -141,8 +143,7 @@ struct TimerView: View {
 
     private var runningView: some View {
         NavigationStack {
-            VStack {
-                Spacer()
+            ZStack(alignment: .bottom) {
                 TimelineView(.animation(minimumInterval: showMilliseconds ? nil : 0.1, paused: pausedRemaining != nil)) { context in
                     let left = remaining(at: context.date)
                     VStack(spacing: 24) {
@@ -162,7 +163,10 @@ struct TimerView: View {
                         }
                     }
                 }
-                Spacer()
+                // Centered; nudges up to make room while the controls are showing
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .offset(y: showControls ? -40 : 0)
+                .animation(.easeInOut(duration: 0.25), value: showControls)
                 // Destructive Stop on the left, primary Pause on the right, kept apart (Clock app layout)
                 HStack(spacing: 48) {
                     Button(role: .destructive) {
@@ -171,7 +175,7 @@ struct TimerView: View {
                     } label: {
                         Text("Stop")
                             .font(.paperMono(.body, weight: .semibold))
-                            .foregroundStyle(readableAccent(.red, for: colorScheme, minContrast: 4.5))
+                            .foregroundStyle(readableAccent(.red, for: theme.scheme ?? colorScheme, minContrast: 4.5))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -186,12 +190,13 @@ struct TimerView: View {
                     .tint(color)
                 }
                 .controlSize(.large)
-                // Hidden via opacity so the countdown doesn't shift when buttons appear
                 .opacity(showControls ? 1 : 0)
                 .allowsHitTesting(showControls)
                 .animation(.easeOut(duration: showControls ? 0.25 : 0.2), value: showControls)
             }
             .padding()
+            .background(theme.screenBackground.ignoresSafeArea())
+            .themed(theme)
             .contentShape(Rectangle())
             // Any tap (buttons included) shows the controls and restarts the 3s countdown
             .simultaneousGesture(TapGesture().onEnded {
@@ -281,10 +286,6 @@ struct TimerView: View {
 
     private func cancelDoneNotification() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.doneNotificationID])
-    }
-
-    private static func loadCustomColor() -> CustomColor? {
-        UserDefaults.standard.data(forKey: "timer.customColor").flatMap { try? JSONDecoder().decode(CustomColor.self, from: $0) }
     }
 
     // MARK: Live Activity

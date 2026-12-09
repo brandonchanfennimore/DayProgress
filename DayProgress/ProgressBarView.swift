@@ -32,7 +32,7 @@ struct ProgressBarView: View {
                 if displayMode == .timeRemaining || displayMode == .both {
                     Text(progress.timeRemainingText)
                         .font(.paperMono(.body))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

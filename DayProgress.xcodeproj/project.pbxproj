@@ -64,6 +64,7 @@
 				"Fonts/PaperMono-SemiBold.otf",
 				PaperMono.swift,
 				SharedSettings.swift,
+				Theme.swift,
 				TimerActivity.swift,
 			);
 			target = DFD32FE72F9A9CFD00F5A2A5 /* DayProgressWidgetExtension */;

@@ -6,8 +6,7 @@ import Combine
 
 struct HomeView: View {
     // Default Day Progress
-    @State private var defaultAccent: String = SharedSettings.shared.accentColorName
-    @State private var defaultCustomColors: [CustomColor] = SharedSettings.shared.customColors
+    @State private var defaultThemeID: String = SharedSettings.shared.defaultThemeID
     @State private var defaultDisplayMode: DisplayMode = SharedSettings.shared.displayMode
     @State private var editingDefault = false
 
@@ -16,12 +15,7 @@ struct HomeView: View {
     @State private var draftTimer: ProgressTimer? = nil
     @State private var draftOriginalIndex: Int? = nil
 
-    var defaultColor: Color { widgetAccent(for: defaultAccent) }
-
-    // Converts "custom_0" → "custom" for the edit sheet's color grid
-    var defaultAccentForPicker: String {
-        defaultAccent.hasPrefix("custom_") ? "custom" : defaultAccent
-    }
+    @Environment(\.appTheme) private var appTheme
 
     var body: some View {
         NavigationStack {
@@ -34,7 +28,7 @@ struct HomeView: View {
                         TimerCard(
                             title: "Time Left Today",
                             progress: SharedSettings.currentProgress(at: now),
-                            color: defaultColor,
+                            theme: Theme.named(defaultThemeID),
                             displayMode: defaultDisplayMode,
                             onEdit: { editingDefault = true }
                         )
@@ -44,7 +38,7 @@ struct HomeView: View {
                             TimerCard(
                                 title: timer.name,
                                 progress: timer.dayProgress(at: now),
-                                color: timerAccentColor(colorName: timer.accentColorName, customColor: timer.customColor),
+                                theme: Theme.named(timer.themeID),
                                 displayMode: timer.displayMode,
                                 onEdit: {
                                     draftTimer = timer
@@ -69,23 +63,17 @@ struct HomeView: View {
                     .padding(.vertical, 12)
                 }
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(appTheme.background.ignoresSafeArea())
+            .foregroundStyle(appTheme.text)
             .navigationTitle("Day Progress")
+            .toolbarTitleDisplayMode(.inlineLarge) // title sits in the bar, no empty band above it
         }
         // Default Day Progress edit sheet
         .sheet(isPresented: $editingDefault) {
-            DefaultTimerEditSheet(
-                accentColorName: defaultAccentForPicker,
-                customColor: defaultCustomColors.first,
-                displayMode: defaultDisplayMode
-            ) { accent, customColor, mode in
-                // Map "custom" back to "custom_0" for widget compatibility
-                let widgetName = (accent == "custom") ? "custom_0" : accent
-                defaultAccent = widgetName
-                defaultCustomColors = customColor.map { [$0] } ?? []
+            DefaultTimerEditSheet(themeID: defaultThemeID, displayMode: defaultDisplayMode) { themeID, mode in
+                defaultThemeID = themeID
                 defaultDisplayMode = mode
-                SharedSettings.shared.accentColorName = widgetName
-                SharedSettings.shared.customColors = defaultCustomColors
+                SharedSettings.shared.defaultThemeID = themeID
                 SharedSettings.shared.displayMode = mode
                 WidgetCenter.shared.reloadAllTimelines()
             }
@@ -132,10 +120,11 @@ struct HomeView: View {
 struct TimerCard: View {
     let title: String
     let progress: DayProgress
-    let color: Color
+    let theme: Theme
     let displayMode: DisplayMode
     let onEdit: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    private var isDark: Bool { (theme.scheme ?? colorScheme) == .dark }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -146,29 +135,32 @@ struct TimerCard: View {
                 Button(action: onEdit) {
                     Image(systemName: "pencil")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.secondary)
-                        .padding(8)
-                        .background(Color(.tertiarySystemGroupedBackground))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 30, height: 30)
+                        .background(theme.text.opacity(0.1))
                         .clipShape(Circle())
                 }
-                .frame(width: 44, height: 44)
+                // 44pt hit area without letting it inflate the card's top/right padding
+                .padding(7)
                 .contentShape(Rectangle())
+                .padding(-7)
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityLabel("Edit \(title)")
             }
 
-            ProgressBarView(progress: progress, displayMode: displayMode, color: color)
+            ProgressBarView(progress: progress, displayMode: displayMode, color: theme.accent)
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.surface)
+        .themed(theme) // each card wears its own theme, independent of the app theme
         .cornerRadius(16)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), \(progress.percentageText) done, \(progress.timeRemainingText)")
         .accessibilityAction(named: "Edit", onEdit)
         .accessibilityAction { onEdit() } // double-tap edits
         // Layered soft shadows in light mode; dark mode relies on the lighter surface instead
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.04), radius: 1, x: 0, y: 1)
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.06), radius: 12, x: 0, y: 4)
+        .shadow(color: .black.opacity(isDark ? 0 : 0.04), radius: 1, x: 0, y: 1)
+        .shadow(color: .black.opacity(isDark ? 0 : 0.06), radius: 12, x: 0, y: 4)
     }
 }
 
@@ -189,11 +181,11 @@ struct AddTimerCard: View {
                         .frame(width: 40, height: 40)
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 }
                 Text("Add Timer")
                     .font(.paperMono(.subheadline))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 100)
@@ -222,70 +214,18 @@ struct PressableButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Color Grid Picker (7 presets + 1 custom)
-
-struct ColorGridPicker: View {
-    @Binding var selectedColorName: String
-    @Binding var customColor: CustomColor?
-
-    /// Bridges the system ColorPicker to the stored RGB custom color; picking one selects it.
-    private var customBinding: Binding<Color> {
-        Binding(
-            get: { customColor.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? .cyan },
-            set: { color in
-                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
-                customColor = CustomColor(red: Double(r), green: Double(g), blue: Double(b))
-                selectedColorName = "custom"
-            }
-        )
-    }
-
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
-            ForEach(accentColorOptions) { option in
-                Button { selectedColorName = option.id } label: {
-                    Circle()
-                        .fill(option.color)
-                        .frame(width: 44, height: 44)
-                        .overlay(selectionRing(selectedColorName == option.id))
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityLabel(option.label)
-                .accessibilityAddTraits(selectedColorName == option.id ? .isSelected : [])
-            }
-
-            // System color picker (eyedropper, grid, spectrum, sliders, VoiceOver support built in)
-            ColorPicker("Custom color", selection: customBinding, supportsOpacity: false)
-                .labelsHidden()
-                .frame(width: 44, height: 44)
-                .overlay(selectionRing(selectedColorName == "custom").allowsHitTesting(false))
-                .accessibilityLabel("Custom color")
-                .accessibilityAddTraits(selectedColorName == "custom" ? .isSelected : [])
-        }
-    }
-
-    private func selectionRing(_ selected: Bool) -> some View {
-        Circle()
-            .stroke(Color.primary, lineWidth: selected ? 3 : 0)
-            .padding(-3)
-    }
-}
-
 // MARK: - Default Timer Edit Sheet
 
 struct DefaultTimerEditSheet: View {
-    @State private var accentColorName: String
-    @State private var customColor: CustomColor?
+    @State private var themeID: String
     @State private var displayMode: DisplayMode
 
-    let onSave: (String, CustomColor?, DisplayMode) -> Void
+    let onSave: (String, DisplayMode) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appTheme) private var appTheme
 
-    init(accentColorName: String, customColor: CustomColor?, displayMode: DisplayMode,
-         onSave: @escaping (String, CustomColor?, DisplayMode) -> Void) {
-        _accentColorName = State(initialValue: accentColorName)
-        _customColor = State(initialValue: customColor)
+    init(themeID: String, displayMode: DisplayMode, onSave: @escaping (String, DisplayMode) -> Void) {
+        _themeID = State(initialValue: themeID)
         _displayMode = State(initialValue: displayMode)
         self.onSave = onSave
     }
@@ -293,41 +233,45 @@ struct DefaultTimerEditSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                // Locked fields
-                Section {
-                    lockedRow(label: "Name", value: "Time Left Today")
-                    lockedRow(label: "Tracks", value: "Full Day")
-                } footer: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "lock.fill")
-                        Text("These settings are fixed for the default Day Progress timer.")
-                    }
-                    .font(.paperMono(.caption))
-                    .foregroundColor(.secondary)
-                }
-
-                // Color picker
-                Section("Accent Color") {
-                    ColorGridPicker(selectedColorName: $accentColorName, customColor: $customColor)
-                        .padding(.vertical, 6)
-                }
-
-                // Display mode
-                Section("Display") {
-                    Picker("Show", selection: $displayMode) {
-                        ForEach(DisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.shortLabel).tag(mode)
+                Group {
+                    // Locked fields
+                    Section {
+                        lockedRow(label: "Name", value: "Time Left Today")
+                        lockedRow(label: "Tracks", value: "Full Day")
+                    } footer: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "lock.fill")
+                            Text("These settings are fixed for the default Day Progress timer.")
                         }
+                        .font(.paperMono(.caption))
+                        .foregroundStyle(.secondary)
                     }
-                    .pickerStyle(.segmented)
+
+                    Section {
+                        ThemePicker(title: "Theme", selection: $themeID)
+                    } footer: {
+                        Text("Also used by widgets showing this progress bar.")
+                    }
+
+                    // Display mode
+                    Section("Display") {
+                        Picker("Show", selection: $displayMode) {
+                            ForEach(DisplayMode.allCases, id: \.self) { mode in
+                                Text(mode.shortLabel).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
                 }
+                .listRowBackground(appTheme.rowBackground)
             }
+            .themedList(appTheme)
             .navigationTitle("Time Left Today")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        onSave(accentColorName, customColor, displayMode)
+                        onSave(themeID, displayMode)
                         dismiss()
                     }
                 }
@@ -341,9 +285,9 @@ struct DefaultTimerEditSheet: View {
             Text(label)
             Spacer()
             Text(value)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
             Image(systemName: "lock.fill")
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .font(.paperMono(.caption))
         }
     }
@@ -358,6 +302,7 @@ struct CustomTimerEditSheet: View {
     let onDelete: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appTheme) private var appTheme
 
     /// Needs a name and an end after the start, otherwise the card would sit at 0% forever.
     private var isValid: Bool {
@@ -367,59 +312,60 @@ struct CustomTimerEditSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                // Name
-                Section("Name") {
-                    TextField("Timer name", text: $timer.name)
-                }
-
-                // Schedule
-                Section {
-                    DatePicker("Start", selection: $timer.startDate)
-                    DatePicker("End", selection: $timer.endDate)
-                } header: {
-                    Text("Schedule")
-                } footer: {
-                    if timer.endDate <= timer.startDate {
-                        Text("End must be after start.")
-                            .foregroundStyle(.red)
+                Group {
+                    // Name
+                    Section("Name") {
+                        TextField("Timer name", text: $timer.name)
                     }
-                }
 
-                // Color
-                Section("Accent Color") {
-                    ColorGridPicker(
-                        selectedColorName: $timer.accentColorName,
-                        customColor: $timer.customColor
-                    )
-                    .padding(.vertical, 6)
-                }
-
-                // Display mode
-                Section("Display") {
-                    Picker("Show", selection: $timer.displayMode) {
-                        ForEach(DisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.shortLabel).tag(mode)
+                    // Schedule
+                    Section {
+                        DatePicker("Start", selection: $timer.startDate)
+                        DatePicker("End", selection: $timer.endDate)
+                    } header: {
+                        Text("Schedule")
+                    } footer: {
+                        if timer.endDate <= timer.startDate {
+                            Text("End must be after start.")
+                                .foregroundStyle(.red)
                         }
                     }
-                    .pickerStyle(.segmented)
-                }
 
-                // Delete (not shown for brand-new timers)
-                if !isNew {
                     Section {
-                        Button(role: .destructive) {
-                            onDelete()
-                            dismiss()
-                        } label: {
-                            HStack {
-                                Spacer()
-                                Text("Delete Timer")
-                                Spacer()
+                        ThemePicker(title: "Theme", selection: $timer.themeID)
+                    } footer: {
+                        Text("Also used by widgets showing this progress bar.")
+                    }
+
+                    // Display mode
+                    Section("Display") {
+                        Picker("Show", selection: $timer.displayMode) {
+                            ForEach(DisplayMode.allCases, id: \.self) { mode in
+                                Text(mode.shortLabel).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
+                    // Delete (not shown for brand-new timers)
+                    if !isNew {
+                        Section {
+                            Button(role: .destructive) {
+                                onDelete()
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Spacer()
+                                    Text("Delete Timer")
+                                    Spacer()
+                                }
                             }
                         }
                     }
                 }
+                .listRowBackground(appTheme.rowBackground)
             }
+            .themedList(appTheme)
             .navigationTitle(isNew ? "New Timer" : timer.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

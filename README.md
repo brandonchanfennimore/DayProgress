@@ -13,21 +13,20 @@ An iOS app and widget that show how much of a time window (a day, or a custom ra
 
 ### Progress
 - **"Time Left Today" card**: tracks a daily window you set (default is the full day, midnight to 11:59pm).
-- **Up to 3 custom timers**: each has its own start and end date-time, name, color, and display mode (e.g. "Sprint", "Vacation Countdown"). End must be after start.
+- **Up to 3 custom timers**: each has its own start and end date-time, name, theme, and display mode (e.g. "Sprint", "Vacation Countdown"). End must be after start.
 - **Display modes**: percentage only, time remaining only, or both.
 
 ### Timer
-- Hours, minutes, and seconds wheels, an accent color, and toggles for hundredths and a progress bar.
+- Hours, minutes, and seconds wheels, a theme, and toggles for hundredths and a progress bar.
 - Large countdown that switches between a portrait and a landscape layout. Rotation is only unlocked while a timer is running, and the tab bar hides in landscape.
 - Pause and Stop appear on tap and hide again after 3 seconds.
 - The screen stays on while the Timer tab is open.
 - A notification fires when the timer ends.
-- **Live Activity** on the lock screen and in the Dynamic Island, with the same color and settings.
+- **Live Activity** on the lock screen and in the Dynamic Island, with the same accent color and settings.
 
 ### Everywhere
-- 7 preset accent colors plus the system color picker. Light colors are darkened automatically in light mode, and button text switches between black and white to stay readable.
-- Light, Dark, or System appearance.
-- **Home and Lock Screen widgets** via WidgetKit, kept in sync with the app through an App Group.
+- **Themes**: System, Light, Dark, plus palettes from popular VS Code themes (Dark/Light Modern, Monokai, Dracula, One Dark Pro, Solarized, Nord, GitHub, Tokyo Night, Catppuccin Mocha, Night Owl, Gruvbox). Pick one for the whole app in Settings, and one per progress bar and for the Timer.
+- **Home and Lock Screen widgets** via WidgetKit. Touch and hold a widget → Edit Widget to choose which progress bar it shows; it uses that bar's theme.
 - [Paper Mono](DayProgress/Fonts/PaperMono-OFL.txt) typeface (OFL), scaled with Dynamic Type.
 - VoiceOver labels and haptics.
 
@@ -51,8 +50,9 @@ An iOS app and widget that show how much of a time window (a day, or a custom ra
 | `TimerView.swift` | Timer tab: setup form, running countdown, controls, notifications, Live Activity start/update |
 | `ProgressBarView.swift` | Shared progress bar |
 | `AppearanceView.swift` | Settings tab: appearance picker and "how to add a widget" instructions |
-| `AccentColors.swift`* | Accent presets, `custom_N` widget encoding, contrast helpers (`readableAccent`, `labelColor`) |
-| `SharedSettings.swift`* | Data models (`ProgressTimer`, `DayBoundaries`, `CustomColor`, `DisplayMode`, `AppAppearance`) and the App Group `UserDefaults` wrapper |
+| `Theme.swift`* | Theme palettes, `ThemePicker` dropdown, `.themed()` / `.themedList()` modifiers |
+| `AccentColors.swift`* | Contrast helpers (`readableAccent`, `labelColor`, `progressTrackColor`) |
+| `SharedSettings.swift`* | Data models (`ProgressTimer`, `DayBoundaries`, `DisplayMode`) and the App Group `UserDefaults` wrapper |
 | `TimerActivity.swift`* | `TimerActivityAttributes` and countdown formatting |
 | `PaperMono.swift`* | Font registration and `Font.paperMono` helpers |
 
@@ -63,7 +63,7 @@ An iOS app and widget that show how much of a time window (a day, or a custom ra
 | File | Responsibility |
 |---|---|
 | `DayProgressWidgetBundle.swift` | Registers the home widget, lock screen widget, and Live Activity |
-| `DayProgressWidget.swift` | Home screen widget (small / medium / large) |
+| `DayProgressWidget.swift` | Home screen widget (small / medium / large) and the "Choose Progress Bar" widget configuration |
 | `LockScreenWidget.swift` | Lock screen accessory widgets |
 | `TimerLiveActivity.swift` | Lock screen and Dynamic Island UI for the running timer |
 
@@ -71,7 +71,7 @@ An iOS app and widget that show how much of a time window (a day, or a custom ra
 
 The app and widget extension don't talk to each other directly. Both read and write the same `UserDefaults(suiteName: "group.com.brandonchanfennimore.dayprogress")` through `SharedSettings.shared`. When the app changes a setting, it calls `WidgetCenter.shared.reloadAllTimelines()` so the widget picks it up.
 
-Persisted keys: `displayMode`, `dayBoundaries`, `accentColor`, `customColors`, `customTimers`, `appearance`. Timer tab settings (`timer.*`) live in the app's standard `UserDefaults`.
+Persisted keys: `displayMode`, `dayBoundaries`, `defaultTheme`, `customTimers`, `appTheme`. Timer tab settings (`timer.*`) live in the app's standard `UserDefaults`.
 
 ## Setup
 

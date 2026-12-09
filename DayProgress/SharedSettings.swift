@@ -26,22 +26,6 @@ enum DisplayMode: String, CaseIterable, Codable {
     }
 }
 
-// MARK: - App Appearance
-
-enum AppAppearance: String, CaseIterable, Codable {
-    case system = "system"
-    case light = "light"
-    case dark = "dark"
-
-    var label: String {
-        switch self {
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
-        }
-    }
-}
-
 // MARK: - Day Boundaries
 
 struct DayBoundaries: Codable {
@@ -57,14 +41,6 @@ struct DayBoundaries: Codable {
     var totalDayMinutes: Int { endTotalMinutes - startTotalMinutes }
 }
 
-// MARK: - Custom Color
-
-struct CustomColor: Codable {
-    var red: Double
-    var green: Double
-    var blue: Double
-}
-
 // MARK: - Progress Timer
 
 struct ProgressTimer: Codable, Identifiable {
@@ -72,8 +48,7 @@ struct ProgressTimer: Codable, Identifiable {
     var name: String
     var startDate: Date
     var endDate: Date
-    var accentColorName: String = "blue"
-    var customColor: CustomColor? = nil
+    var themeID: String = Theme.system.id
     var displayMode: DisplayMode = .both
 
     func dayProgress(at date: Date = Date()) -> DayProgress {
@@ -83,6 +58,19 @@ struct ProgressTimer: Codable, Identifiable {
         let clamped = max(0, min(elapsed, total))
         let remaining = max(0, Int(endDate.timeIntervalSince(date)))
         return DayProgress(percentage: clamped / total, timeRemainingSeconds: remaining)
+    }
+}
+
+extension ProgressTimer {
+    // Timers saved before themes existed have no themeID; default it instead of failing to decode
+    nonisolated init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        startDate = try c.decode(Date.self, forKey: .startDate)
+        endDate = try c.decode(Date.self, forKey: .endDate)
+        themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? Theme.system.id
+        displayMode = try c.decodeIfPresent(DisplayMode.self, forKey: .displayMode) ?? .both
     }
 }
 
@@ -118,23 +106,10 @@ class SharedSettings {
         }
     }
 
-    var accentColorName: String {
-        get { defaults?.string(forKey: "accentColor") ?? "green" }
-        set { defaults?.set(newValue, forKey: "accentColor") }
-    }
-
-    // Index 0 holds the default Day Progress timer's custom color
-    var customColors: [CustomColor] {
-        get {
-            guard let data = defaults?.data(forKey: "customColors"),
-                  let colors = try? JSONDecoder().decode([CustomColor].self, from: data) else { return [] }
-            return colors
-        }
-        set {
-            if let data = try? JSONEncoder().encode(newValue) {
-                defaults?.set(data, forKey: "customColors")
-            }
-        }
+    /// Theme of the default "Time Left Today" bar
+    var defaultThemeID: String {
+        get { defaults?.string(forKey: "defaultTheme") ?? Theme.system.id }
+        set { defaults?.set(newValue, forKey: "defaultTheme") }
     }
 
     var customTimers: [ProgressTimer] {
@@ -150,13 +125,9 @@ class SharedSettings {
         }
     }
 
-    var appearance: AppAppearance {
-        get {
-            guard let raw = defaults?.string(forKey: "appearance"),
-                  let a = AppAppearance(rawValue: raw) else { return .system }
-            return a
-        }
-        set { defaults?.set(newValue.rawValue, forKey: "appearance") }
+    var appThemeID: String {
+        get { defaults?.string(forKey: "appTheme") ?? Theme.system.id }
+        set { defaults?.set(newValue, forKey: "appTheme") }
     }
 
     static func currentProgress(at date: Date = Date()) -> DayProgress {

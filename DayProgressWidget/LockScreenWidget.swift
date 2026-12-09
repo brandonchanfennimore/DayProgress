@@ -6,7 +6,7 @@ struct LockScreenWidget: Widget {
     let kind: String = "DayProgressLockScreen"
     
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: DayProgressProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectProgressBarIntent.self, provider: DayProgressProvider()) { entry in
             LockScreenWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Day Progress (Lock Screen)")
@@ -62,8 +62,9 @@ struct AccessoryRectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Day Progress")
+                Text(entry.name)
                     .font(.paperMono(.headline))
+                    .lineLimit(1)
                     .widgetAccentable()
                 Spacer()
                 Text(entry.progress.percentageText)
@@ -78,7 +79,7 @@ struct AccessoryRectangularView: View {
             if entry.displayMode == .timeRemaining || entry.displayMode == .both {
                 Text(entry.progress.timeRemainingText)
                     .font(.paperMono(.caption2))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
         }
         .containerBackground(for: .widget) { Color.clear }
@@ -104,11 +105,11 @@ struct AccessoryInlineView: View {
 #Preview("Circular", as: .accessoryCircular) {
     LockScreenWidget()
 } timeline: {
-    DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.63, timeRemainingSeconds: 26640), displayMode: .both, accentColorName: "green")
+    DayProgressEntry(date: .now, name: "Time Left Today", progress: DayProgress(percentage: 0.63, timeRemainingSeconds: 26640), displayMode: .both, themeID: "system")
 }
 
 #Preview("Rectangular", as: .accessoryRectangular) {
     LockScreenWidget()
 } timeline: {
-    DayProgressEntry(date: .now, progress: DayProgress(percentage: 0.63, timeRemainingSeconds: 26640), displayMode: .both, accentColorName: "green")
+    DayProgressEntry(date: .now, name: "Time Left Today", progress: DayProgress(percentage: 0.63, timeRemainingSeconds: 26640), displayMode: .both, themeID: "system")
 }

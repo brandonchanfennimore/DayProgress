@@ -4,26 +4,19 @@ import Combine
 // MARK: - App State
 
 class AppState: ObservableObject {
-    @Published var appearance: AppAppearance {
-        didSet { SharedSettings.shared.appearance = appearance }
+    @Published var themeID: String {
+        didSet { SharedSettings.shared.appThemeID = themeID }
     }
+    var theme: Theme { Theme.named(themeID) }
 
     init() {
-        appearance = SharedSettings.shared.appearance
+        themeID = SharedSettings.shared.appThemeID
     }
 }
 
-// ... rest of the file stays the same
-// MARK: - Color Scheme helper
-
-extension AppAppearance {
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: return nil
-        case .light:  return .light
-        case .dark:   return .dark
-        }
-    }
+extension EnvironmentValues {
+    /// The app-wide theme chosen in Settings
+    @Entry var appTheme: Theme = .system
 }
 
 // MARK: - Content View
@@ -55,7 +48,9 @@ struct ContentView: View {
         }
         .font(.paperMono(.body)) // default for any Text without its own font
         .environmentObject(appState)
-        .preferredColorScheme(appState.appearance.colorScheme)
+        .environment(\.appTheme, appState.theme)
+        .preferredColorScheme(appState.theme.scheme)
+        .tint(appState.theme.tint)
     }
 }//
 //  ContentView.swift
